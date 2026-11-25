@@ -1067,7 +1067,7 @@ export const db = {
         ALTER TABLE public.students DROP CONSTRAINT IF EXISTS students_email_key;
         ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
-      `).catch(() => {});
+      `).catch(() => { });
 
       await pool.query(`
         INSERT INTO students (id, roll_number, login_id, full_name, email, phone, branch, specialization, college, year_of_study, attributes, examination_id, created_at, updated_at)
@@ -1154,7 +1154,7 @@ export const db = {
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS year_of_study TEXT;
         ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
-      `).catch(() => {});
+      `).catch(() => { });
 
       // Sync all students in memory into PostgreSQL
       for (const st of store.students.values()) {
@@ -1189,7 +1189,7 @@ export const db = {
           // If conflict on email with an old seed record, update email of the old record
           await pool.query(`
             UPDATE public.students SET email = email || '-' || roll_number WHERE email = $1 AND roll_number != $2
-          `, [st.email, st.roll_number]).catch(() => {});
+          `, [st.email, st.roll_number]).catch(() => { });
           await pool.query(`
             INSERT INTO public.students (id, roll_number, login_id, full_name, email, phone, branch, specialization, college, year_of_study, attributes, examination_id, created_at, updated_at)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())
@@ -1197,7 +1197,7 @@ export const db = {
               full_name = EXCLUDED.full_name,
               email = EXCLUDED.email,
               updated_at = NOW()
-          `, [st.id, st.roll_number, st.login_id || st.roll_number, st.full_name, st.email, st.phone || null, st.branch || null, st.specialization || null, st.college || null, st.year_of_study || null, JSON.stringify(st.attributes || {}), st.examination_id || null]).catch(() => {});
+          `, [st.id, st.roll_number, st.login_id || st.roll_number, st.full_name, st.email, st.phone || null, st.branch || null, st.specialization || null, st.college || null, st.year_of_study || null, JSON.stringify(st.attributes || {}), st.examination_id || null]).catch(() => { });
         }
       }
 
@@ -1217,9 +1217,9 @@ export const db = {
               ON CONFLICT DO NOTHING
             `, [reg.id, reg.examination_id, reg.student_id, reg.login_id || '', reg.status]);
           }
-        } catch {}
+        } catch { }
       }
-    } catch {}
+    } catch { }
   },
 
   async getRegistration(regId: string): Promise<Registration | null> {
@@ -1310,7 +1310,7 @@ export const db = {
     const targetIds = Array.from(idSet);
 
     // 1b. Ensure in-memory candidates are synced to PostgreSQL
-    await this.syncMemoryToPg().catch(() => {});
+    await this.syncMemoryToPg().catch(() => { });
 
     // 2. Query PostgreSQL to ensure newly registered candidates are ALWAYS loaded
     try {
@@ -1398,7 +1398,7 @@ export const db = {
             }
           }
         }
-      } catch {}
+      } catch { }
     } catch (err) {
       console.warn('[PostgreSQL getRegistrationsByExamId error]', err);
     }

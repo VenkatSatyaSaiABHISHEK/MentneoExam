@@ -148,7 +148,7 @@ function ExaminationEngineContent() {
                 setQuestions(parsedQs);
               }
             }
-          } catch {}
+          } catch { }
         }
 
         // Retrieve registration
@@ -226,7 +226,7 @@ function ExaminationEngineContent() {
             localStorage.setItem(`cached_questions_${round.id}`, JSON.stringify(qs));
             localStorage.setItem(`attempt_questions_${att.id}`, JSON.stringify(qs));
             localStorage.setItem(`attempt_answers_${att.id}`, JSON.stringify(savedAns || {}));
-          } catch {}
+          } catch { }
         }
 
         // WhatsApp double-check sync mapping: mark existing answers as synced
@@ -284,7 +284,7 @@ function ExaminationEngineContent() {
                   }
                 }
               })
-              .catch(() => {});
+              .catch(() => { });
           }
         } else if (typeof window !== 'undefined') {
           sessionStorage.setItem(`active_session_${att.id}`, 'true');
@@ -325,9 +325,9 @@ function ExaminationEngineContent() {
     setBriefingModalOpen(false);
     try {
       if (document.documentElement.requestFullscreen) {
-        document.documentElement.requestFullscreen().catch(() => {});
+        document.documentElement.requestFullscreen().catch(() => { });
       }
-    } catch {}
+    } catch { }
     toast.success('Coding Workspace Active. Best of luck!');
   };
 
@@ -341,7 +341,7 @@ function ExaminationEngineContent() {
           try {
             sounds.playTimerAlert();
             toast.warning('5 minutes remaining in this round.', { duration: 4000 });
-          } catch {}
+          } catch { }
         }
         if (prev <= 1) {
           clearInterval(timer);
@@ -413,7 +413,7 @@ function ExaminationEngineContent() {
           setWarningModalOpen(true);
           try {
             sounds.playInfractionWarning();
-          } catch {}
+          } catch { }
 
           if (term) {
             setIsTerminated(true);
@@ -661,7 +661,7 @@ function ExaminationEngineContent() {
       const next = { ...prev, [qId]: updatedAns };
       try {
         localStorage.setItem(`attempt_answers_${attempt.id}`, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
@@ -693,7 +693,7 @@ function ExaminationEngineContent() {
       const next = { ...prev, [qId]: updatedAns };
       try {
         localStorage.setItem(`attempt_answers_${attempt.id}`, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
@@ -729,7 +729,7 @@ function ExaminationEngineContent() {
       const next = { ...prev, [qId]: updatedAns };
       try {
         localStorage.setItem(`attempt_answers_${attempt.id}`, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
@@ -763,7 +763,7 @@ function ExaminationEngineContent() {
       const next = { ...prev, [qId]: updatedAns };
       try {
         localStorage.setItem(`attempt_answers_${attempt.id}`, JSON.stringify(next));
-      } catch {}
+      } catch { }
       return next;
     });
 
@@ -801,7 +801,7 @@ function ExaminationEngineContent() {
       if (data.data && typeof window !== 'undefined') {
         try {
           localStorage.setItem(`mentneo_result_${attempt.id}`, JSON.stringify(data.data));
-        } catch {}
+        } catch { }
       }
 
       toast.success('Examination round submitted successfully.');
@@ -1634,8 +1634,8 @@ function ExaminationEngineContent() {
               {briefingCountdown > 0
                 ? `Reviewing Briefing (${briefingCountdown}s remaining)...`
                 : !briefingConfirmed
-                ? 'Check Acknowledgment Box Above to Begin'
-                : 'Enter Coding Sandbox'}
+                  ? 'Check Acknowledgment Box Above to Begin'
+                  : 'Enter Coding Sandbox'}
             </Button>
           </div>
         </div>

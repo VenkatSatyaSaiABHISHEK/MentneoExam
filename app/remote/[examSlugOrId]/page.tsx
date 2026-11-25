@@ -92,7 +92,7 @@ function ExamRemoteContent() {
     description: '',
     confirmText: 'Confirm',
     confirmVariant: 'primary',
-    onConfirm: () => {},
+    onConfirm: () => { },
   });
   const [confirmExecuting, setConfirmExecuting] = React.useState(false);
 
@@ -593,13 +593,12 @@ function ExamRemoteContent() {
           <div className="flex items-center gap-2.5">
             <div className="relative">
               <div
-                className={`w-3 h-3 rounded-full ${
-                  examStatus === 'live'
+                className={`w-3 h-3 rounded-full ${examStatus === 'live'
                     ? 'bg-emerald-500 animate-pulse'
                     : examStatus === 'paused'
-                    ? 'bg-amber-500'
-                    : 'bg-slate-400'
-                }`}
+                      ? 'bg-amber-500'
+                      : 'bg-slate-400'
+                  }`}
               />
             </div>
             <div>
@@ -612,8 +611,8 @@ function ExamRemoteContent() {
                     examStatus === 'live'
                       ? 'success'
                       : examStatus === 'paused'
-                      ? 'warning'
-                      : 'neutral'
+                        ? 'warning'
+                        : 'neutral'
                   }
                   className="text-[9px] uppercase px-1.5 py-0 font-bold"
                 >
@@ -693,9 +692,8 @@ function ExamRemoteContent() {
                   <span className="text-base font-bold text-slate-900 uppercase">{examStatus}</span>
                   <span className="text-xs text-slate-400">&bull;</span>
                   <span
-                    className={`text-xs font-semibold ${
-                      isAdmissionLocked ? 'text-rose-600' : 'text-emerald-600'
-                    }`}
+                    className={`text-xs font-semibold ${isAdmissionLocked ? 'text-rose-600' : 'text-emerald-600'
+                      }`}
                   >
                     {isAdmissionLocked ? 'Admissions Closed' : 'Admissions Open'}
                   </span>
@@ -792,11 +790,10 @@ function ExamRemoteContent() {
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                    isAdmissionLocked
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${isAdmissionLocked
                       ? 'bg-rose-50 text-rose-600 border border-rose-200'
                       : 'bg-emerald-50 text-emerald-600 border border-emerald-200'
-                  }`}
+                    }`}
                 >
                   {isAdmissionLocked ? <Lock className="w-5 h-5" /> : <Unlock className="w-5 h-5" />}
                 </div>
@@ -816,11 +813,10 @@ function ExamRemoteContent() {
                 variant={isAdmissionLocked ? 'outline' : 'primary'}
                 size="sm"
                 onClick={requestToggleAdmission}
-                className={`text-xs font-semibold h-8 uppercase tracking-wider ${
-                  isAdmissionLocked
+                className={`text-xs font-semibold h-8 uppercase tracking-wider ${isAdmissionLocked
                     ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                     : 'bg-rose-600 hover:bg-rose-700 text-white'
-                }`}
+                  }`}
               >
                 {isAdmissionLocked ? 'Reopen' : 'Stop'}
               </Button>
@@ -879,51 +875,46 @@ function ExamRemoteContent() {
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs">
               <button
                 onClick={() => setStudentFilter('all')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  studentFilter === 'all'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${studentFilter === 'all'
                     ? 'bg-slate-900 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 All ({allCandidates.length})
               </button>
               <button
                 onClick={() => setStudentFilter('writing')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  studentFilter === 'writing'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${studentFilter === 'writing'
                     ? 'bg-amber-600 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 Writing ({writingCount})
               </button>
               <button
                 onClick={() => setStudentFilter('registered')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  studentFilter === 'registered'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${studentFilter === 'registered'
                     ? 'bg-slate-700 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 Not Started ({registeredCount})
               </button>
               <button
                 onClick={() => setStudentFilter('submitted')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  studentFilter === 'submitted'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${studentFilter === 'submitted'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 Submitted ({submittedCount})
               </button>
               <button
                 onClick={() => setStudentFilter('qualified')}
-                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${
-                  studentFilter === 'qualified'
+                className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap cursor-pointer transition-colors ${studentFilter === 'qualified'
                     ? 'bg-indigo-600 text-white'
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
+                  }`}
               >
                 Qualified ({qualifiedCount})
               </button>
@@ -1128,11 +1119,10 @@ function ExamRemoteContent() {
                 <button
                   type="button"
                   onClick={() => requestSetStatus('live')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    examStatus === 'live'
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${examStatus === 'live'
                       ? 'border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900">LIVE</span>
@@ -1144,11 +1134,10 @@ function ExamRemoteContent() {
                 <button
                   type="button"
                   onClick={() => requestSetStatus('paused')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    examStatus === 'paused'
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${examStatus === 'paused'
                       ? 'border-amber-500 bg-amber-50/60 ring-2 ring-amber-500/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900">PAUSE</span>
@@ -1160,11 +1149,10 @@ function ExamRemoteContent() {
                 <button
                   type="button"
                   onClick={() => requestSetStatus('completed')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    examStatus === 'completed'
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${examStatus === 'completed'
                       ? 'border-rose-500 bg-rose-50/60 ring-2 ring-rose-500/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-rose-700">STOP</span>
@@ -1176,11 +1164,10 @@ function ExamRemoteContent() {
                 <button
                   type="button"
                   onClick={() => requestSetStatus('draft')}
-                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                    examStatus === 'draft'
+                  className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${examStatus === 'draft'
                       ? 'border-slate-500 bg-slate-100 ring-2 ring-slate-400/20'
                       : 'border-slate-200 bg-white hover:bg-slate-50'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900">DRAFT</span>
@@ -1210,11 +1197,10 @@ function ExamRemoteContent() {
               <Button
                 variant={isAdmissionLocked ? 'outline' : 'primary'}
                 onClick={requestToggleAdmission}
-                className={`w-full h-10 text-xs font-semibold uppercase tracking-wider gap-2 ${
-                  isAdmissionLocked
+                className={`w-full h-10 text-xs font-semibold uppercase tracking-wider gap-2 ${isAdmissionLocked
                     ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
                     : 'bg-rose-600 hover:bg-rose-700 text-white'
-                }`}
+                  }`}
               >
                 {isAdmissionLocked ? <Unlock className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}
                 <span>{isAdmissionLocked ? 'Reopen Candidate Admissions' : 'Stop Candidate Admissions'}</span>
@@ -1314,9 +1300,8 @@ function ExamRemoteContent() {
           <button
             type="button"
             onClick={() => setActiveNav('live')}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              activeNav === 'live' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
-            }`}
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${activeNav === 'live' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
+              }`}
           >
             <Radio className={`w-5 h-5 ${activeNav === 'live' ? 'text-slate-900 stroke-[2.5]' : ''}`} />
             <span className="text-[10px] tracking-tight">Live</span>
@@ -1325,9 +1310,8 @@ function ExamRemoteContent() {
           <button
             type="button"
             onClick={() => setActiveNav('students')}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              activeNav === 'students' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
-            }`}
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${activeNav === 'students' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
+              }`}
           >
             <Users className={`w-5 h-5 ${activeNav === 'students' ? 'text-slate-900 stroke-[2.5]' : ''}`} />
             <span className="text-[10px] tracking-tight">Students</span>
@@ -1336,9 +1320,8 @@ function ExamRemoteContent() {
           <button
             type="button"
             onClick={() => setActiveNav('announce')}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              activeNav === 'announce' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
-            }`}
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${activeNav === 'announce' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
+              }`}
           >
             <Megaphone className={`w-5 h-5 ${activeNav === 'announce' ? 'text-slate-900 stroke-[2.5]' : ''}`} />
             <span className="text-[10px] tracking-tight">Announce</span>
@@ -1347,9 +1330,8 @@ function ExamRemoteContent() {
           <button
             type="button"
             onClick={() => setActiveNav('settings')}
-            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${
-              activeNav === 'settings' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
-            }`}
+            className={`flex flex-col items-center justify-center gap-1 transition-colors cursor-pointer ${activeNav === 'settings' ? 'text-slate-900 font-bold' : 'text-slate-400 hover:text-slate-600 font-medium'
+              }`}
           >
             <Settings2 className={`w-5 h-5 ${activeNav === 'settings' ? 'text-slate-900 stroke-[2.5]' : ''}`} />
             <span className="text-[10px] tracking-tight">Settings</span>
@@ -1363,13 +1345,12 @@ function ExamRemoteContent() {
           <div className="bg-white rounded-2xl max-w-sm w-full p-5 border border-slate-200 shadow-xl space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start gap-3">
               <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                  confirmModal.confirmVariant === 'danger'
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${confirmModal.confirmVariant === 'danger'
                     ? 'bg-rose-50 text-rose-600'
                     : confirmModal.confirmVariant === 'warning'
-                    ? 'bg-amber-50 text-amber-600'
-                    : 'bg-indigo-50 text-indigo-600'
-                }`}
+                      ? 'bg-amber-50 text-amber-600'
+                      : 'bg-indigo-50 text-indigo-600'
+                  }`}
               >
                 <AlertTriangle className="w-5 h-5" />
               </div>
@@ -1394,13 +1375,12 @@ function ExamRemoteContent() {
                 size="sm"
                 onClick={handleExecuteConfirmedAction}
                 disabled={confirmExecuting}
-                className={`flex-1 text-xs font-semibold h-9 text-white ${
-                  confirmModal.confirmVariant === 'danger'
+                className={`flex-1 text-xs font-semibold h-9 text-white ${confirmModal.confirmVariant === 'danger'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : confirmModal.confirmVariant === 'warning'
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-slate-900 hover:bg-black'
-                }`}
+                      ? 'bg-amber-600 hover:bg-amber-700'
+                      : 'bg-slate-900 hover:bg-black'
+                  }`}
               >
                 {confirmExecuting ? 'Processing...' : confirmModal.confirmText}
               </Button>
