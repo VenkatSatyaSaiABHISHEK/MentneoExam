@@ -15,7 +15,7 @@ export function Navbar({ showAdmin = false }: NavbarProps) {
       <div className="w-full px-4 sm:px-8 lg:px-12 h-14 sm:h-16 flex items-center justify-between">
         <Link href="/exam" className="flex items-center gap-2 group">
           <span className="font-serif text-lg sm:text-xl font-medium tracking-tight text-[#1d1a4a] dark:text-[#f4f3ff] group-hover:text-[#635bff] dark:group-hover:text-[#b8b3ff] transition-colors">
-            Mentneo
+            Examly
           </span>
         </Link>
 

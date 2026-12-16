@@ -121,7 +121,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
           </button>
           <Link href="/exam/admin" className="flex items-center gap-2">
             <span className="font-serif text-lg font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
-              Mentneo
+              Examly
             </span>
             <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500 uppercase tracking-widest pl-1.5 border-l border-zinc-200 dark:border-zinc-800">
               Admin
@@ -208,7 +208,7 @@ export function AdminLayoutWrapper({ children }: { children: React.ReactNode }) 
         <div className="h-16 px-6 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between shrink-0">
           <Link href="/exam/admin" className="flex items-center gap-2 group">
             <span className="font-serif text-lg font-medium tracking-tight text-zinc-900 dark:text-zinc-100 group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors">
-              Mentneo
+              Examly
             </span>
             <span className="text-[10px] font-mono text-zinc-400 dark:text-zinc-500 uppercase tracking-widest pl-1.5 border-l border-zinc-200 dark:border-zinc-800">
               Admin

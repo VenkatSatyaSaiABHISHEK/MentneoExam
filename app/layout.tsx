@@ -16,7 +16,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'ExamS | Enterprise Multi-Round Examination Platform',
+  title: 'Examly | Enterprise Multi-Round Examination Platform',
   description: 'Enterprise multi-round assessment, real-time candidate proctoring, and automated qualification engine.',
   icons: {
     icon: '/icon.svg',
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'ExamS',
+    title: 'Examly',
   },
 };
 

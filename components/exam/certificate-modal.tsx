@@ -62,7 +62,7 @@ export function CertificateModal({
 
         {/* Certificate Header */}
         <div className="text-center pb-6 border-b-2 border-zinc-200">
-          <p className="font-serif text-2xl font-bold tracking-tight text-zinc-950">MENTNEO ASSESSMENT PLATFORM</p>
+          <p className="font-serif text-2xl font-bold tracking-tight text-zinc-950">EXAMLY ASSESSMENT PLATFORM</p>
           <p className="text-xs uppercase tracking-widest text-zinc-500 font-mono mt-1">
             Enterprise Examination Certification &amp; Evaluation Record
           </p>

@@ -63,7 +63,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t border-[#e6e3f8] dark:border-[#2c2854] bg-white dark:bg-[#15132d] py-6 sm:py-8">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 sm:gap-4 text-xs text-[#706b9b] dark:text-[#a4a0c8] text-center sm:text-left">
-          <p>ExamS Assessment Infrastructure. High concurrency multi-round evaluation platform.</p>
+          <p>Examly Assessment Infrastructure. High concurrency multi-round evaluation platform.</p>
           <div className="flex items-center gap-6">
             <Link href="/exam" className="hover:text-[#1d1a4a] dark:hover:text-[#f4f3ff] transition-colors uppercase tracking-wider font-semibold">
               Public Portal
