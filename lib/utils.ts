@@ -30,3 +30,17 @@ export function slugify(text: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+/**
+ * Append the student's unique registration ID (`sid`) to an exam route if not already present.
+ */
+export function appendStudentIdToUrl(url: string, sid?: string | null): string {
+  if (!sid) return url;
+  const [path, query = ""] = url.split("?");
+  const params = new URLSearchParams(query);
+  if (!params.get("sid")) {
+    params.set("sid", sid);
+  }
+  const qs = params.toString();
+  return qs ? `${path}?${qs}` : path;
+}
+

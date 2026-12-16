@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Examination, Student } from '@/types';
+import { appendStudentIdToUrl } from '@/lib/utils';
 
 function ExamInstructionsContent() {
   const params = useParams();
@@ -27,6 +28,7 @@ function ExamInstructionsContent() {
 
   const [exam, setExam] = React.useState<Examination | null>(null);
   const [student, setStudent] = React.useState<Student | null>(null);
+  const [regIdState, setRegIdState] = React.useState<string | null>(null);
   const [agreed, setAgreed] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [starting, setStarting] = React.useState(false);
@@ -46,15 +48,22 @@ function ExamInstructionsContent() {
           }
 
           // Authoritative check: Where should the candidate be right now?
-          const regId = localStorage.getItem(`exam_reg_${found.id}`);
+          const urlSid = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sid') : null;
+          const regId = urlSid || localStorage.getItem(`exam_reg_${found.id}`);
           if (regId) {
+            setRegIdState(regId);
+            if (urlSid) {
+              localStorage.setItem(`exam_reg_${found.id}`, urlSid);
+            } else if (typeof window !== 'undefined') {
+              window.history.replaceState(null, '', appendStudentIdToUrl(window.location.pathname + window.location.search, regId));
+            }
             try {
               const statusRes = await fetch(`/api/examinations/${found.id}/candidate-status?registrationId=${regId}`);
               const statusJson = await statusRes.json();
               if (statusJson.success && statusJson.data) {
                 const prog = statusJson.data;
-                if (prog.route && prog.route !== `/exam/${slug}/instructions`) {
-                  router.push(prog.route);
+                if (prog.route && !prog.route.startsWith(`/exam/${slug}/instructions`)) {
+                  router.push(appendStudentIdToUrl(prog.route, regId));
                   return;
                 }
               }
@@ -87,8 +96,9 @@ function ExamInstructionsContent() {
       // Ignore fullscreen failure if user cancels
     }
 
-    // Direct student to Round 1
-    router.push(`/exam/${slug}/round/1`);
+    // Direct student to Round 1 with their unique student ID in URL
+    const activeRegId = regIdState || (typeof window !== 'undefined' ? localStorage.getItem(`exam_reg_${exam.id}`) : null);
+    router.push(appendStudentIdToUrl(`/exam/${slug}/round/1`, activeRegId));
   };
 
   if (loading) {

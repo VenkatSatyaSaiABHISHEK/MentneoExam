@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { CodingSandbox } from '@/components/exam/coding-sandbox';
-import { formatTimeRemaining, cn } from '@/lib/utils';
+import { formatTimeRemaining, cn, appendStudentIdToUrl } from '@/lib/utils';
 import { Question, ExaminationAttempt, AttemptAnswer, Student, ExaminationRound } from '@/types';
 import { offlineSync, QueuedAnswer } from '@/lib/exam/offline-sync';
 import { sounds } from '@/lib/audio/sound-effects';
@@ -159,8 +159,12 @@ function ExaminationEngineContent() {
           } catch { }
         }
 
-        // Retrieve registration
-        let regId = localStorage.getItem(`exam_reg_${foundExam.id}`);
+        // Retrieve registration: prioritize URL ?sid= so each student has a unique persistent URL
+        const urlSid = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sid') : null;
+        let regId = urlSid || localStorage.getItem(`exam_reg_${foundExam.id}`);
+        if (urlSid) {
+          localStorage.setItem(`exam_reg_${foundExam.id}`, urlSid);
+        }
         const storedStudent = localStorage.getItem(`exam_student_${foundExam.id}`);
         if (storedStudent) {
           setStudent(JSON.parse(storedStudent));
@@ -193,6 +197,14 @@ function ExaminationEngineContent() {
           }
         }
 
+        // Persist the student's unique ID in the browser URL so refresh/reopen always knows the student
+        if (regId && typeof window !== 'undefined') {
+          const updatedUrl = appendStudentIdToUrl(window.location.pathname + window.location.search, regId);
+          if (updatedUrl !== window.location.pathname + window.location.search) {
+            window.history.replaceState(null, '', updatedUrl);
+          }
+        }
+
         // Start Attempt (server-authoritative) with automatic transient retry
         let startRes: Response | null = null;
         let startData: any = null;
@@ -221,12 +233,12 @@ function ExaminationEngineContent() {
         if (!startRes || !startData || !startRes.ok || !startData.success) {
           if (startData?.isDisqualified) {
             toast.error(startData.error || 'You have been disqualified from this examination.');
-            router.push(`/exam/${slug}/result?disqualified=true`);
+            router.push(appendStudentIdToUrl(`/exam/${slug}/result?disqualified=true`, regId));
             return;
           }
           if (startData?.alreadySubmitted && startData?.attemptId) {
             toast.error('You have already completed this examination round. Duplicate attempts are prohibited.');
-            router.push(`/exam/${slug}/result?attemptId=${startData.attemptId}`);
+            router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${startData.attemptId}`, regId));
             return;
           }
           const errMsg = startData?.error || 'Failed to initialize examination round. Please retry.';
@@ -291,7 +303,7 @@ function ExaminationEngineContent() {
 
         if (att.status === 'submitted' || att.status === 'timed_out' || att.status === 'terminated' || secRem <= 0) {
           toast.info('Examination time has expired. Submitting answers...');
-          router.push(`/exam/${slug}/result?attemptId=${att.id}`);
+          router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${att.id}`, regId));
           return;
         }
 
@@ -847,7 +859,7 @@ function ExaminationEngineContent() {
       }
 
       toast.success('Examination round submitted successfully.');
-      router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
+      router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${attempt.id}`, attempt.registration_id));
     } catch {
       toast.error('Submission request failed');
       isSubmittingRef.current = false;
@@ -882,9 +894,9 @@ function ExaminationEngineContent() {
           localStorage.setItem(`mentneo_result_${attempt.id}`, JSON.stringify(submittedData));
         } catch { }
       }
-      router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
+      router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${attempt.id}`, attempt.registration_id));
     } catch {
-      router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
+      router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${attempt.id}`, attempt.registration_id));
     }
   };
 

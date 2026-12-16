@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Examination, ExaminationRound, Student } from '@/types';
-import { formatDuration } from '@/lib/utils';
+import { formatDuration, appendStudentIdToUrl } from '@/lib/utils';
 
 function ExamRegistrationContent() {
   const params = useParams();
@@ -92,10 +92,14 @@ function ExamRegistrationContent() {
           const found = json.data;
           setExam(found);
 
-          // Check localStorage for existing session
-          const savedReg = localStorage.getItem(`exam_reg_${found.id}`);
+          // Check URL ?sid= first, then localStorage for existing session
+          const urlSid = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('sid') : null;
+          const savedReg = urlSid || localStorage.getItem(`exam_reg_${found.id}`);
           const savedStudent = localStorage.getItem(`exam_student_${found.id}`);
           if (savedReg) {
+            if (urlSid) {
+              localStorage.setItem(`exam_reg_${found.id}`, urlSid);
+            }
             setRegisteredRegId(savedReg);
             if (savedStudent) {
               try {
@@ -196,9 +200,9 @@ function ExamRegistrationContent() {
     setRegisteredRegId(verifiedRegId);
     setStoredStudentData(verifiedStudent);
     if (verifiedNextRoute) {
-      router.push(verifiedNextRoute);
+      router.push(appendStudentIdToUrl(verifiedNextRoute, verifiedRegId));
     } else {
-      router.push(`/exam/${slug}/instructions`);
+      router.push(appendStudentIdToUrl(`/exam/${slug}/instructions`, verifiedRegId));
     }
   };
 
@@ -272,7 +276,7 @@ function ExamRegistrationContent() {
       localStorage.setItem(`exam_student_${exam.id}`, JSON.stringify(data.data.student));
       setRegisteredRegId(regId);
       setStoredStudentData(data.data.student);
-      const targetRoute = data.data.nextRoute || `/exam/${slug}/instructions`;
+      const targetRoute = appendStudentIdToUrl(data.data.nextRoute || `/exam/${slug}/instructions`, regId);
       setVerifiedNextRoute(targetRoute);
       toast.success(data.data.isNew ? 'Registration completed successfully.' : 'Registration confirmed and verified.');
       setTimeout(() => router.push(targetRoute), 600);
@@ -307,10 +311,11 @@ function ExamRegistrationContent() {
   };
 
   const handleProceedToInstructions = () => {
+    const activeSid = registeredRegId || verifiedRegId;
     if (verifiedNextRoute) {
-      router.push(verifiedNextRoute);
+      router.push(appendStudentIdToUrl(verifiedNextRoute, activeSid));
     } else {
-      router.push(`/exam/${slug}/instructions`);
+      router.push(appendStudentIdToUrl(`/exam/${slug}/instructions`, activeSid));
     }
   };
 

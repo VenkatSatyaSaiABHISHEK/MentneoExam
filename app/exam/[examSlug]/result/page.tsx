@@ -24,7 +24,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { formatTimeRemaining } from '@/lib/utils';
+import { formatTimeRemaining, appendStudentIdToUrl } from '@/lib/utils';
 import { ExaminationResult, RoundQualification, Student, ExaminationRound } from '@/types';
 import { CertificateModal } from '@/components/exam/certificate-modal';
 import { sounds } from '@/lib/audio/sound-effects';
@@ -42,6 +42,8 @@ function StudentResultContent() {
   const [exam, setExam] = React.useState<any>(null);
   const [currentRound, setCurrentRound] = React.useState<ExaminationRound | null>(null);
   const [student, setStudent] = React.useState<Student | null>(null);
+  const urlSid = searchParams.get('sid');
+  const [activeSid, setActiveSid] = React.useState<string | null>(urlSid);
   const [isDisqualified, setIsDisqualified] = React.useState(false);
 
   // 1-minute (60 seconds) countdown timer before automatic transition to next round
@@ -62,7 +64,20 @@ function StudentResultContent() {
         const examRes = await fetch('/api/examinations');
         const examJson = await examRes.json();
         const found = examJson.data?.find((e: any) => e.slug === slug);
-        if (found) setExam(found);
+        if (found) {
+          setExam(found);
+          const resolvedSid = urlSid || localStorage.getItem(`exam_reg_${found.id}`);
+          if (resolvedSid) {
+            setActiveSid(resolvedSid);
+            localStorage.setItem(`exam_reg_${found.id}`, resolvedSid);
+            if (typeof window !== 'undefined') {
+              const updatedUrl = appendStudentIdToUrl(window.location.pathname + window.location.search, resolvedSid);
+              if (updatedUrl !== window.location.pathname + window.location.search) {
+                window.history.replaceState(null, '', updatedUrl);
+              }
+            }
+          }
+        }
 
         const storedStudent = found ? localStorage.getItem(`exam_student_${found.id}`) : null;
         if (storedStudent) {
@@ -170,7 +185,8 @@ function StudentResultContent() {
               setCountdownSeconds(remainingCountdown);
 
               if (isQual && roundNum < (found.rounds?.length || 1) && remainingCountdown <= 0) {
-                router.push(`/exam/${slug}/round/${roundNum + 1}`);
+                const sidToUse = urlSid || activeResult.registration_id || activeResult.registrationId || localStorage.getItem(`exam_reg_${found.id}`);
+                router.push(appendStudentIdToUrl(`/exam/${slug}/round/${roundNum + 1}`, sidToUse));
                 return;
               }
             }
@@ -202,7 +218,7 @@ function StudentResultContent() {
         if (prev <= 1) {
           clearInterval(timer);
           // Auto-start next round after 1 minute countdown
-          router.push(`/exam/${slug}/round/${nextRoundNum}`);
+          router.push(appendStudentIdToUrl(`/exam/${slug}/round/${nextRoundNum}`, activeSid || result?.registration_id));
           return 0;
         }
         return prev - 1;
@@ -230,7 +246,7 @@ function StudentResultContent() {
 
   const handleStartNextRound = () => {
     if (!nextRoundNumber) return;
-    router.push(`/exam/${slug}/round/${nextRoundNumber}`);
+    router.push(appendStudentIdToUrl(`/exam/${slug}/round/${nextRoundNumber}`, activeSid || result?.registration_id));
   };
 
   return (

@@ -1822,7 +1822,7 @@ export const db = {
         currentRoundNumber: 1,
         currentRoundId: '',
         status: 'eliminated',
-        route: `/exam/${exam.slug}/result?disqualified=true`,
+        route: `/exam/${exam.slug}/result?disqualified=true&sid=${encodeURIComponent(params.registrationId)}`,
         secondsRemaining: 0,
         isQualified: false,
         message: 'DISQUALIFIED: You have been disqualified from this examination by the invigilator.',
@@ -1837,7 +1837,7 @@ export const db = {
         currentRoundNumber: 1,
         currentRoundId: '',
         status: 'not_started',
-        route: `/exam/${exam.slug}/instructions`,
+        route: `/exam/${exam.slug}/instructions?sid=${encodeURIComponent(params.registrationId)}`,
         secondsRemaining: 0,
       };
     }
@@ -1867,7 +1867,7 @@ export const db = {
             currentRoundNumber: 1,
             currentRoundId: round.id,
             status: 'not_started',
-            route: `/exam/${exam.slug}/instructions`,
+            route: `/exam/${exam.slug}/instructions?sid=${encodeURIComponent(params.registrationId)}`,
             secondsRemaining: (round.duration_minutes || 20) * 60,
           };
         } else {
@@ -1895,7 +1895,7 @@ export const db = {
               currentRoundNumber: round.round_number,
               currentRoundId: round.id,
               status: 'waiting_next_round',
-              route: `/exam/${exam.slug}/result?attemptId=${prevAtt?.id || ''}`,
+              route: `/exam/${exam.slug}/result?attemptId=${prevAtt?.id || ''}&sid=${encodeURIComponent(params.registrationId)}`,
               secondsRemaining: secRem,
               attemptId: prevAtt?.id,
               isQualified: true,
@@ -1906,7 +1906,7 @@ export const db = {
               currentRoundNumber: round.round_number,
               currentRoundId: round.id,
               status: 'in_progress',
-              route: `/exam/${exam.slug}/round/${round.round_number}`,
+              route: `/exam/${exam.slug}/round/${round.round_number}?sid=${encodeURIComponent(params.registrationId)}`,
               secondsRemaining: secRem,
             };
           } else {
@@ -1914,7 +1914,7 @@ export const db = {
               currentRoundNumber: round.round_number,
               currentRoundId: round.id,
               status: 'eliminated',
-              route: `/exam/${exam.slug}/result?attemptId=${prevAtt?.id || ''}`,
+              route: `/exam/${exam.slug}/result?attemptId=${prevAtt?.id || ''}&sid=${encodeURIComponent(params.registrationId)}`,
               secondsRemaining: 0,
               isQualified: false,
               message: `The allocated time window for Round ${round.round_number} has expired.`,
@@ -1934,7 +1934,7 @@ export const db = {
           currentRoundNumber: round.round_number,
           currentRoundId: round.id,
           status: 'in_progress',
-          route: `/exam/${exam.slug}/round/${round.round_number}`,
+          route: `/exam/${exam.slug}/round/${round.round_number}?sid=${encodeURIComponent(params.registrationId)}`,
           secondsRemaining: secRem,
           attemptId: att.id,
         };
@@ -1948,7 +1948,7 @@ export const db = {
           currentRoundNumber: round.round_number,
           currentRoundId: round.id,
           status: 'eliminated',
-          route: `/exam/${exam.slug}/result?attemptId=${att.id}`,
+          route: `/exam/${exam.slug}/result?attemptId=${att.id}&sid=${encodeURIComponent(params.registrationId)}`,
           secondsRemaining: 0,
           attemptId: att.id,
           isQualified: false,
@@ -1960,7 +1960,7 @@ export const db = {
           currentRoundNumber: round.round_number,
           currentRoundId: round.id,
           status: 'completed_all',
-          route: `/exam/${exam.slug}/result?attemptId=${att.id}`,
+          route: `/exam/${exam.slug}/result?attemptId=${att.id}&sid=${encodeURIComponent(params.registrationId)}`,
           secondsRemaining: 0,
           attemptId: att.id,
           isQualified: true,
