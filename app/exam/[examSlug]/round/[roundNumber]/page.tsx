@@ -345,15 +345,8 @@ function ExaminationEngineContent() {
           sessionStorage.setItem(`active_session_${att.id}`, 'true');
         }
 
-        // Trigger Pre-Round Briefing for Coding rounds (Round 3)
-        const isCoding = round.round_type === 'coding' || roundNum === 3;
-        if (isCoding && typeof window !== 'undefined') {
-          const alreadyDismissed = sessionStorage.getItem(`briefing_acknowledged_${att.id}`);
-          if (!alreadyDismissed) {
-            setBriefingModalOpen(true);
-            setBriefingCountdown(15);
-          }
-        }
+        // Pre-round briefing is handled on the Instructions / Result transition;
+        // do not interrupt an active round with a sudden blocking popup.
       } catch {
         toast.error('Network initialization failed.');
       } finally {

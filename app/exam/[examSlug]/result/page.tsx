@@ -308,17 +308,17 @@ function StudentResultContent() {
           <Badge variant={isQualified ? 'success' : 'danger'} size="md" className="mb-3">
             {isQualified
               ? !nextRound
-                ? 'All Examination Rounds Cleared — Final Qualification'
-                : 'Qualification Verified — Advance to Next Round'
-              : 'Round Completed — Did Not Qualify'}
+                ? `Round ${currentRound?.round_number || 1} Complete — All Rounds Cleared`
+                : `Round ${currentRound?.round_number || 1} Complete — Qualified for Round ${nextRoundNumber}`
+              : `Round ${currentRound?.round_number || 1} Complete — Did Not Qualify`}
           </Badge>
 
           <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 tracking-tight">
             {isQualified
               ? !nextRound
-                ? 'Congratulations, You Pass!'
-                : 'Congratulations!'
-              : 'Round Assessment Completed'}
+                ? `Round ${currentRound?.round_number || 1} Complete! Congratulations, You Pass!`
+                : `Round ${currentRound?.round_number || 1} Complete! Congratulations!`
+              : `Round ${currentRound?.round_number || 1} Assessment Completed`}
           </h1>
 
           <p className="mt-3 text-sm text-gray-600 max-w-lg mx-auto leading-relaxed">
@@ -475,7 +475,7 @@ function StudentResultContent() {
           {isQualified && nextRoundNumber && nextRound ? (
             <Button
               size="md"
-              onClick={() => setReadinessModalOpen(true)}
+              onClick={handleStartNextRound}
               className="w-full sm:w-auto text-xs font-semibold uppercase tracking-wider gap-2 h-11 px-6"
             >
               <span>Start Round {nextRoundNumber} Immediately</span>
