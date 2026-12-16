@@ -102,6 +102,7 @@ function ExaminationEngineContent() {
   const [isTerminated, setIsTerminated] = React.useState(false);
   const [isInFullscreen, setIsInFullscreen] = React.useState(true);
   const [fullscreenPromptOpen, setFullscreenPromptOpen] = React.useState(false);
+  const lastViolationAtRef = React.useRef<number>(0);
 
   // Submission modal state
   const [submitModalOpen, setSubmitModalOpen] = React.useState(false);
@@ -422,6 +423,9 @@ function ExaminationEngineContent() {
         const json = await res.json();
         if (json.success && json.data) {
           setSecondsRemaining(json.data.secondsRemaining);
+          if (typeof json.data.cheatingWarnings === 'number') {
+            setCurrentWarning(json.data.cheatingWarnings);
+          }
           if (json.data.isDisqualified) {
             router.push(`/exam/${slug}/result?disqualified=true`);
             return;
@@ -451,6 +455,15 @@ function ExaminationEngineContent() {
     const isCopyAllowed = currentRound?.allow_copy_paste === true;
 
     const reportViolation = async (violationType: string, label: string) => {
+      // Prevent simultaneous browser events (e.g. fullscreenchange + blur) from double-counting one action
+      const nowMs = Date.now();
+      if (nowMs - lastViolationAtRef.current < 1500) return;
+      lastViolationAtRef.current = nowMs;
+
+      // Optimistically increment warning count so Fullscreen overlay never shows 0 / 3 while request is in flight
+      setCurrentWarning((prev) => prev + 1);
+      setViolationReason(label);
+
       try {
         const res = await fetch(`/api/attempts/${attempt.id}/cheating-event`, {
           method: 'POST',
@@ -475,7 +488,7 @@ function ExaminationEngineContent() {
             setIsTerminated(true);
             toast.error('Maximum proctoring warnings reached. Attempt terminated.');
             setTimeout(() => {
-              router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
+              router.push(appendStudentIdToUrl(`/exam/${slug}/result?attemptId=${attempt.id}`, attempt.registration_id));
             }, 2500);
           }
         }
