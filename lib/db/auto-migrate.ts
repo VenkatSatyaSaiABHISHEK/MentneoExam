@@ -228,6 +228,27 @@ export async function ensureDatabaseSchema(): Promise<{ success: boolean; messag
       );
     `);
 
+    // 13. Candidate Round Outcomes Ledger (Zero foreign keys so pass/fail records never fail to persist)
+    await queryPg(`
+      CREATE TABLE IF NOT EXISTS public.candidate_round_outcomes (
+        id                  TEXT        PRIMARY KEY,
+        examination_id      TEXT        NOT NULL,
+        examination_name    TEXT,
+        registration_id     TEXT,
+        student_name        TEXT        NOT NULL,
+        roll_number         TEXT        NOT NULL,
+        email               TEXT        NOT NULL,
+        round_1_score       NUMERIC(8,2),
+        passed_round_1      BOOLEAN,
+        round_2_score       NUMERIC(8,2),
+        passed_round_2      BOOLEAN,
+        passed_all_rounds   BOOLEAN     NOT NULL DEFAULT false,
+        outcome_status      TEXT        NOT NULL DEFAULT 'evaluated',
+        evaluated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+
     // 13. System Audit Logs Table
     await queryPg(`
       CREATE TABLE IF NOT EXISTS public.examination_audit_logs (

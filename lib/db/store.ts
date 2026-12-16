@@ -1473,6 +1473,15 @@ export const db = {
             att.submitted_at = new Date().toISOString();
           }
         }
+        await this.recordCandidateOutcome({
+          registrationId,
+          examId: reg?.examination_id || '',
+          roundNumber: 1,
+          score: 0,
+          isQualified: false,
+          hasNextRound: false,
+          outcomeStatus: 'disqualified',
+        }).catch(() => {});
       }
     } catch (err) {
       console.warn('[PostgreSQL updateRegistrationStatus error]', err);
@@ -3455,10 +3464,109 @@ export const db = {
         store.registrations.set(reg.id, reg);
       }
 
+      // Persist permanent candidate round outcome ledger (zero FK, never lost)
+      await this.recordCandidateOutcome({
+        registrationId: attempt.registration_id,
+        examId: round.examination_id,
+        roundNumber: round.round_number,
+        score: finalScore,
+        isQualified,
+        hasNextRound: Boolean(nextRound),
+        outcomeStatus: targetStatus === 'timed_out'
+          ? (isQualified ? (nextRound ? `timed_out_passed_r${round.round_number}` : 'passed_exam') : `timed_out_r${round.round_number}`)
+          : (isQualified ? (nextRound ? `passed_r${round.round_number}` : 'passed_exam') : `failed_r${round.round_number}`),
+      }).catch((e) => console.warn('[recordCandidateOutcome warning]', e));
+
       resilientStorage.scheduleSave(() => store.toSnapshot());
       return result;
     } finally {
       inFlightSubmissions.delete(attemptId);
+    }
+  },
+
+  async recordCandidateOutcome(params: {
+    registrationId: string;
+    examId: string;
+    roundNumber: number;
+    score: number;
+    isQualified: boolean;
+    hasNextRound: boolean;
+    outcomeStatus: string;
+  }): Promise<void> {
+    try {
+      const pool = getPgPool();
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS public.candidate_round_outcomes (
+          id                  TEXT        PRIMARY KEY,
+          examination_id      TEXT        NOT NULL,
+          examination_name    TEXT,
+          registration_id     TEXT,
+          student_name        TEXT        NOT NULL,
+          roll_number         TEXT        NOT NULL,
+          email               TEXT        NOT NULL,
+          round_1_score       NUMERIC(8,2),
+          passed_round_1      BOOLEAN,
+          round_2_score       NUMERIC(8,2),
+          passed_round_2      BOOLEAN,
+          passed_all_rounds   BOOLEAN     NOT NULL DEFAULT false,
+          outcome_status      TEXT        NOT NULL DEFAULT 'evaluated',
+          evaluated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `);
+
+      const reg = store.registrations.get(params.registrationId) || (await this.getRegistration(params.registrationId));
+      const student = reg?.student || (reg ? store.students.get(reg.student_id) : null);
+      const exam = store.examinations.get(params.examId) || (reg?.examination_id ? await this.getExaminationById(reg.examination_id) : null);
+
+      const examId = exam?.id || params.examId || reg?.examination_id || 'unknown-exam';
+      const rollNumber = (student?.roll_number || reg?.login_id || params.registrationId).trim();
+      const studentName = (student?.full_name || rollNumber).trim();
+      const email = (student?.email || `${rollNumber.toLowerCase()}@student.exam`).trim();
+      const outcomeId = `${examId}_${rollNumber.toUpperCase()}`;
+      const passedAll = params.isQualified && !params.hasNextRound;
+
+      const r1Score = params.roundNumber === 1 ? params.score : null;
+      const r1Pass = params.roundNumber === 1 ? params.isQualified : null;
+      const r2Score = params.roundNumber === 2 ? params.score : null;
+      const r2Pass = params.roundNumber === 2 ? params.isQualified : null;
+
+      await pool.query(`
+        INSERT INTO public.candidate_round_outcomes (
+          id, examination_id, examination_name, registration_id,
+          student_name, roll_number, email,
+          round_1_score, passed_round_1, round_2_score, passed_round_2,
+          passed_all_rounds, outcome_status, evaluated_at, updated_at
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())
+        ON CONFLICT (id) DO UPDATE SET
+          student_name = EXCLUDED.student_name,
+          email = EXCLUDED.email,
+          round_1_score = COALESCE(EXCLUDED.round_1_score, public.candidate_round_outcomes.round_1_score),
+          passed_round_1 = COALESCE(EXCLUDED.passed_round_1, public.candidate_round_outcomes.passed_round_1),
+          round_2_score = COALESCE(EXCLUDED.round_2_score, public.candidate_round_outcomes.round_2_score),
+          passed_round_2 = COALESCE(EXCLUDED.passed_round_2, public.candidate_round_outcomes.passed_round_2),
+          passed_all_rounds = EXCLUDED.passed_all_rounds,
+          outcome_status = EXCLUDED.outcome_status,
+          evaluated_at = NOW(),
+          updated_at = NOW()
+      `, [
+        outcomeId,
+        examId,
+        exam?.name || null,
+        params.registrationId,
+        studentName,
+        rollNumber,
+        email,
+        r1Score,
+        r1Pass,
+        r2Score,
+        r2Pass,
+        passedAll,
+        params.outcomeStatus,
+      ]);
+    } catch (err) {
+      console.warn('[recordCandidateOutcome error]', err);
     }
   },
 

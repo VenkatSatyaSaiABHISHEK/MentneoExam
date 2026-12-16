@@ -13,6 +13,7 @@ const KNOWN_TABLES = [
   'examination_attempts',
   'attempt_answers',
   'examination_results',
+  'candidate_round_outcomes',
   'cheating_events',
   'examination_audit_logs',
 ];
