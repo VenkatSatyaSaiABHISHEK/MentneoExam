@@ -2847,6 +2847,32 @@ export const db = {
           answers[ans.question_id] = ans;
         });
 
+      // Hydrate saved answers from PostgreSQL if in-memory cache was cleared (e.g. server restart)
+      if (Object.keys(answers).length === 0) {
+        try {
+          const pgPool = getPgPool();
+          const { rows: dbAns } = await pgPool.query(
+            'SELECT * FROM attempt_answers WHERE attempt_id = $1',
+            [existing.id]
+          );
+          for (const a of dbAns) {
+            const ansObj: AttemptAnswer = {
+              id: a.id,
+              attempt_id: a.attempt_id,
+              question_id: a.question_id,
+              selected_option: a.selected_option,
+              code_snippet: a.code_snippet,
+              code_language: a.code_language,
+              is_marked_for_review: Boolean(a.is_marked_for_review),
+              answered_at: a.answered_at,
+              updated_at: a.updated_at,
+            };
+            store.answers.set(`${existing.id}_${a.question_id}`, ansObj);
+            answers[a.question_id] = ansObj;
+          }
+        } catch { }
+      }
+
       return { attempt: existing, questions, answers };
     }
 
