@@ -236,6 +236,30 @@ export async function ensureDatabaseSchema(): Promise<{ success: boolean; messag
       );
     `);
 
+    // 14. Performance Indexes & Startup Self-Healing
+    await queryPg(`
+      CREATE INDEX IF NOT EXISTS idx_attempts_reg_round ON public.examination_attempts (registration_id, round_id);
+      CREATE INDEX IF NOT EXISTS idx_results_reg_round ON public.examination_results (registration_id, round_id);
+      CREATE INDEX IF NOT EXISTS idx_questions_round_status ON public.questions (round_id, status);
+    `);
+
+    // Self-heal any attempts that already have an evaluation result but remained in_progress
+    await queryPg(`
+      UPDATE public.examination_attempts a
+      SET status = 'submitted',
+          submitted_at = COALESCE(a.submitted_at, r.evaluated_at, NOW())
+      FROM public.examination_results r
+      WHERE r.attempt_id = a.id
+        AND a.status = 'in_progress';
+    `);
+
+    // Self-heal any questions missing a status so students can load them
+    await queryPg(`
+      UPDATE public.questions
+      SET status = 'approved'
+      WHERE status IS NULL OR status = '';
+    `);
+
     migrationRan = true;
     return { success: true, message: 'Database schema verified and up-to-date.' };
   } catch (error: any) {
