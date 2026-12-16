@@ -3508,7 +3508,46 @@ export const db = {
   },
 
   async getQualification(regId: string, roundId: string): Promise<RoundQualification | null> {
-    return store.qualifications.get(`${regId}_${roundId}`) || null;
+    const cached = store.qualifications.get(`${regId}_${roundId}`);
+    if (cached) return cached;
+
+    try {
+      const pool = getPgPool();
+      const { rows } = await pool.query(
+        'SELECT * FROM examination_results WHERE registration_id = $1 AND round_id = $2 ORDER BY evaluated_at DESC LIMIT 1',
+        [regId, roundId]
+      );
+      if (rows.length > 0) {
+        const r = rows[0];
+        const round = store.rounds.get(roundId) || (await this.getRoundById(roundId));
+        const allRounds = round ? await this.getRoundsByExamId(round.examination_id) : [];
+        allRounds.sort((a, b) => a.round_number - b.round_number);
+        const nextRound = round ? allRounds.find((rd) => rd.round_number === round.round_number + 1) : undefined;
+        const isQual = Boolean(r.is_qualified);
+        const delaySeconds = round?.next_round_delay_seconds || 60;
+        const evalTime = r.evaluated_at || new Date().toISOString();
+        const scheduledStart = isQual && nextRound
+          ? new Date(new Date(evalTime).getTime() + delaySeconds * 1000).toISOString()
+          : null;
+        const scheduledDeadline = isQual && nextRound && scheduledStart
+          ? new Date(new Date(scheduledStart).getTime() + (nextRound.duration_minutes || 20) * 60 * 1000).toISOString()
+          : null;
+
+        const qual: RoundQualification = {
+          id: `qual-${r.attempt_id}`,
+          registration_id: regId,
+          round_id: roundId,
+          qualified: isQual,
+          next_round_number: isQual && nextRound ? nextRound.round_number : null,
+          scheduled_round_start: scheduledStart,
+          scheduled_round_deadline: scheduledDeadline,
+          qualified_at: evalTime,
+        };
+        store.qualifications.set(`${regId}_${roundId}`, qual);
+        return qual;
+      }
+    } catch { }
+    return null;
   },
 
   // ADMIN MONITORING & STATS
