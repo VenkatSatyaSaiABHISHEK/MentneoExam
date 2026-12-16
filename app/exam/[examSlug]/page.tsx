@@ -113,13 +113,20 @@ function ExamRegistrationContent() {
               }
             }
 
-            // Query authoritative multi-round progression status
+            // Query authoritative multi-round progression status (no-store so browser never caches stale not_started)
             try {
-              const resCheck = await fetch(`/api/examinations/${found.id}/candidate-status?registrationId=${savedReg}`);
+              const resCheck = await fetch(`/api/examinations/${found.id}/candidate-status?registrationId=${savedReg}`, {
+                cache: 'no-store',
+              });
               const statusJson = await resCheck.json();
               if (statusJson.success && statusJson.data) {
                 const prog = statusJson.data;
-                setVerifiedNextRoute(prog.route);
+                const targetUrl = appendStudentIdToUrl(prog.route, savedReg);
+                setVerifiedNextRoute(targetUrl);
+                if (prog.status === 'in_progress' || prog.status === 'waiting_next_round' || prog.status === 'completed_all' || prog.status === 'eliminated') {
+                  router.replace(targetUrl);
+                  return;
+                }
                 if (prog.status === 'eliminated' && prog.message?.includes('DISQUALIFIED')) {
                   setIsDisqualified(true);
                 } else if (prog.status === 'eliminated' || prog.status === 'completed_all') {

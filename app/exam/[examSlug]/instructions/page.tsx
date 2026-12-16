@@ -58,12 +58,14 @@ function ExamInstructionsContent() {
               window.history.replaceState(null, '', appendStudentIdToUrl(window.location.pathname + window.location.search, regId));
             }
             try {
-              const statusRes = await fetch(`/api/examinations/${found.id}/candidate-status?registrationId=${regId}`);
+              const statusRes = await fetch(`/api/examinations/${found.id}/candidate-status?registrationId=${regId}`, {
+                cache: 'no-store',
+              });
               const statusJson = await statusRes.json();
               if (statusJson.success && statusJson.data) {
                 const prog = statusJson.data;
                 if (prog.route && !prog.route.startsWith(`/exam/${slug}/instructions`)) {
-                  router.push(appendStudentIdToUrl(prog.route, regId));
+                  router.replace(appendStudentIdToUrl(prog.route, regId));
                   return;
                 }
               }
@@ -96,9 +98,9 @@ function ExamInstructionsContent() {
       // Ignore fullscreen failure if user cancels
     }
 
-    // Direct student to Round 1 with their unique student ID in URL
+    // Direct student to Round 1 with their unique student ID in URL (replace history so Back doesn't return to instructions)
     const activeRegId = regIdState || (typeof window !== 'undefined' ? localStorage.getItem(`exam_reg_${exam.id}`) : null);
-    router.push(appendStudentIdToUrl(`/exam/${slug}/round/1`, activeRegId));
+    router.replace(appendStudentIdToUrl(`/exam/${slug}/round/1`, activeRegId));
   };
 
   if (loading) {
