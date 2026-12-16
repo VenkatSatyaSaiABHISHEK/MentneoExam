@@ -108,6 +108,8 @@ function AdminLiveResultsContent() {
   const [loadingDetailedRecord, setLoadingDetailedRecord] = React.useState(false);
   const [dossierRoundIndex, setDossierRoundIndex] = React.useState(0);
   const [reconducting, setReconducting] = React.useState(false);
+  const [lastFetchedAt, setLastFetchedAt] = React.useState<number>(Date.now());
+  const [nowTick, setNowTick] = React.useState<number>(Date.now());
 
   const fetchResults = async (silent = false) => {
     try {
@@ -118,6 +120,7 @@ function AdminLiveResultsContent() {
       const json = await res.json();
       if (json.success && json.data) {
         setMonitoringData(json.data);
+        setLastFetchedAt(Date.now());
         try {
           localStorage.setItem(`mentneo_live_results_${examId}`, JSON.stringify(json.data));
         } catch {}
@@ -219,8 +222,35 @@ function AdminLiveResultsContent() {
     const interval = setInterval(() => {
       fetchResults(true);
     }, 10000);
-    return () => clearInterval(interval);
+    const tickInterval = setInterval(() => {
+      setNowTick(Date.now());
+    }, 1000);
+    return () => {
+      clearInterval(interval);
+      clearInterval(tickInterval);
+    };
   }, [examId]);
+
+  const getLiveSecondsRemaining = (row: { attemptStatus: string; secondsRemaining: number }) => {
+    if (row.attemptStatus !== 'in_progress') return 0;
+    const elapsed = Math.max(0, Math.floor((nowTick - lastFetchedAt) / 1000));
+    return Math.max(0, (row.secondsRemaining || 0) - elapsed);
+  };
+
+  const formatStartTimestamp = (iso?: string | null) => {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '—';
+    const today = new Date();
+    const isToday =
+      d.getDate() === today.getDate() &&
+      d.getMonth() === today.getMonth() &&
+      d.getFullYear() === today.getFullYear();
+    if (isToday) {
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    return d.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  };
 
   const rows = monitoringData?.rows || [];
   const rounds = monitoringData?.rounds || [];
@@ -317,6 +347,9 @@ function AdminLiveResultsContent() {
             existing.attemptStatus = r.attemptStatus;
             existing.attemptId = r.attemptId;
             existing.roundId = r.roundId;
+            existing.secondsRemaining = r.secondsRemaining;
+            existing.startedAt = r.startedAt;
+            existing.submittedAt = r.submittedAt;
           }
         }
       }
@@ -889,10 +922,12 @@ function AdminLiveResultsContent() {
                       const isPassed = att?.isQualified === true;
                       const isFailed = att?.isQualified === false;
                       const isInProg = att?.attemptStatus === 'in_progress';
+                      const liveSec = att && isInProg ? getLiveSecondsRemaining(att) : 0;
 
                       return (
                         <span
                           key={`mob-stage-${rnd.id}`}
+                          title={att?.startedAt ? `Started: ${formatStartTimestamp(att.startedAt)}` : undefined}
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border font-mono ${
                             isPassed
                               ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -905,11 +940,42 @@ function AdminLiveResultsContent() {
                         >
                           {isCoding ? <Code2 className="w-2.5 h-2.5" /> : <Layers className="w-2.5 h-2.5" />}
                           <span>R{rnd.round_number}:</span>
-                          <span>{att ? (att.score !== null ? `${att.score}m` : 'In Prog') : '—'}</span>
+                          <span>
+                            {att
+                              ? att.score !== null
+                                ? `${att.score}m`
+                                : isInProg
+                                ? liveSec > 0
+                                  ? formatTimeRemaining(liveSec)
+                                  : 'Expired'
+                                : att.attemptStatus
+                              : '—'}
+                          </span>
                         </span>
                       );
                     })}
                   </div>
+                  {(() => {
+                    const activeAtt = roundAttempts.find((a) => a.attemptStatus === 'in_progress');
+                    if (activeAtt) {
+                      return (
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-700 pt-0.5">
+                          <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                          <span>R{activeAtt.roundNumber} Started {formatStartTimestamp(activeAtt.startedAt)}</span>
+                          <span>•</span>
+                          <span className="font-bold">{formatTimeRemaining(getLiveSecondsRemaining(activeAtt))} left</span>
+                        </div>
+                      );
+                    }
+                    if (r.startedAt && r.attemptStatus !== 'registered') {
+                      return (
+                        <div className="text-[10px] font-mono text-gray-400 pt-0.5">
+                          Started {formatStartTimestamp(r.startedAt)}
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
 
                   <div className="flex items-center justify-between pt-2 border-t border-gray-100 text-xs">
                     <span className="text-gray-500 font-mono">
@@ -1019,9 +1085,14 @@ function AdminLiveResultsContent() {
 
                     <div>
                       <span className="text-[10px] text-gray-400 block uppercase">Status</span>
-                      <span className="text-gray-700 font-semibold">
-                        {r.attemptStatus === 'in_progress' ? formatTimeRemaining(r.secondsRemaining) : r.attemptStatus}
+                      <span className="text-gray-700 font-semibold font-mono">
+                        {r.attemptStatus === 'in_progress' ? formatTimeRemaining(getLiveSecondsRemaining(r)) : r.attemptStatus}
                       </span>
+                      {r.startedAt && r.attemptStatus !== 'registered' && (
+                        <span className="text-[10px] text-gray-400 font-mono block">
+                          Started {formatStartTimestamp(r.startedAt)}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -1259,10 +1330,12 @@ function AdminLiveResultsContent() {
                               const isPassed = att?.isQualified === true;
                               const isFailed = att?.isQualified === false;
                               const isInProg = att?.attemptStatus === 'in_progress';
+                              const liveSec = att && isInProg ? getLiveSecondsRemaining(att) : 0;
 
                               return (
                                 <span
                                   key={`stage-badge-${rnd.id}`}
+                                  title={att?.startedAt ? `Started: ${formatStartTimestamp(att.startedAt)}` : undefined}
                                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-bold border font-mono ${
                                     isPassed
                                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
@@ -1276,12 +1349,41 @@ function AdminLiveResultsContent() {
                                   {isCoding ? <Code2 className="w-2.5 h-2.5" /> : <Layers className="w-2.5 h-2.5" />}
                                   <span>R{rnd.round_number}:</span>
                                   <span>
-                                    {att ? (att.score !== null ? `${att.score}m` : 'In Prog') : 'Not Started'}
+                                    {att
+                                      ? att.score !== null
+                                        ? `${att.score}m`
+                                        : isInProg
+                                        ? liveSec > 0
+                                          ? formatTimeRemaining(liveSec)
+                                          : 'Expired'
+                                        : att.attemptStatus
+                                      : 'Not Started'}
                                   </span>
                                 </span>
                               );
                             })}
                           </div>
+                          {(() => {
+                            const activeAtt = roundAttempts.find((a) => a.attemptStatus === 'in_progress');
+                            if (activeAtt) {
+                              return (
+                                <div className="mt-1.5 flex items-center gap-1.5 text-[10px] font-mono text-amber-700">
+                                  <Clock className="w-3 h-3 text-amber-500 shrink-0" />
+                                  <span>R{activeAtt.roundNumber} Started: {formatStartTimestamp(activeAtt.startedAt)}</span>
+                                  <span>•</span>
+                                  <span className="font-bold">{formatTimeRemaining(getLiveSecondsRemaining(activeAtt))} left</span>
+                                </div>
+                              );
+                            }
+                            if (r.startedAt && r.attemptStatus !== 'registered') {
+                              return (
+                                <div className="mt-1 text-[10px] font-mono text-gray-400">
+                                  Started: {formatStartTimestamp(r.startedAt)}
+                                </div>
+                              );
+                            }
+                            return null;
+                          })()}
                         </td>
 
                         <td className="py-4 px-4 text-center font-bold text-gray-900 font-mono">
@@ -1300,8 +1402,22 @@ function AdminLiveResultsContent() {
                               <XCircle className="w-3.5 h-3.5 text-rose-600" />
                               Not Qualified
                             </span>
+                          ) : r.attemptStatus === 'in_progress' ? (
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 font-mono">
+                                <Clock className="w-3 h-3 text-amber-500 animate-pulse" />
+                                {formatTimeRemaining(getLiveSecondsRemaining(r))}
+                              </span>
+                              {r.startedAt && (
+                                <span className="text-[10px] text-gray-400 font-mono">
+                                  Started {formatStartTimestamp(r.startedAt)}
+                                </span>
+                              )}
+                            </div>
                           ) : (
-                            <span className="text-gray-400 text-[11px]">In Progress</span>
+                            <span className="text-gray-400 text-[11px]">
+                              {r.attemptStatus === 'registered' ? 'Not Started' : 'In Progress'}
+                            </span>
                           )}
                         </td>
 
@@ -1404,16 +1520,30 @@ function AdminLiveResultsContent() {
 
                         <td className="py-4 px-4 font-mono font-medium text-gray-700">
                           {r.attemptStatus === 'in_progress' ? (
-                            <span className="inline-flex items-center gap-1.5 text-gray-900 font-bold">
-                              <Clock className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
-                              {formatTimeRemaining(r.secondsRemaining)}
-                            </span>
+                            <div>
+                              <span className="inline-flex items-center gap-1.5 text-gray-900 font-bold">
+                                <Clock className="w-3.5 h-3.5 text-amber-500 animate-pulse" />
+                                {formatTimeRemaining(getLiveSecondsRemaining(r))}
+                              </span>
+                              {r.startedAt && (
+                                <span className="block text-[10px] text-gray-400 mt-0.5">
+                                  Started {formatStartTimestamp(r.startedAt)}
+                                </span>
+                              )}
+                            </div>
                           ) : r.attemptStatus === 'registered' ? (
                             <span className="text-gray-400 text-[11px]">Not Started</span>
                           ) : r.submittedAt ? (
-                            <span className="text-gray-500 text-[11px]">
-                              {new Date(r.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            </span>
+                            <div>
+                              <span className="text-gray-500 text-[11px] block">
+                                {new Date(r.submittedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              {r.startedAt && (
+                                <span className="text-[10px] text-gray-400 block">
+                                  Started {formatStartTimestamp(r.startedAt)}
+                                </span>
+                              )}
+                            </div>
                           ) : (
                             <span className="text-gray-400">—</span>
                           )}

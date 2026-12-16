@@ -3229,12 +3229,27 @@ export const db = {
     store.attempts.set(attemptId, activeAttempt);
     attempt = activeAttempt;
 
-    // Idempotency: return existing result if already processed
+    // Idempotency: return existing result if already processed, ensuring attempt status is finalized
     let existingResult = store.results.get(attemptId);
     if (!existingResult) {
       existingResult = (await this.getAttemptResult(attemptId)) || undefined;
     }
     if (existingResult) {
+      if (attempt.status === 'in_progress') {
+        const isTimedOut = isTimeout || (attempt.deadline_at ? Date.now() >= new Date(attempt.deadline_at).getTime() : false);
+        const targetStatus = isTimedOut ? 'timed_out' : 'submitted';
+        const submittedTs = attempt.submitted_at || new Date().toISOString();
+        attempt.status = targetStatus as any;
+        attempt.submitted_at = submittedTs;
+        store.attempts.set(attempt.id, attempt);
+        try {
+          const pool = getPgPool();
+          await pool.query(
+            `UPDATE examination_attempts SET status = $1, submitted_at = COALESCE(submitted_at, $2) WHERE id = $3 AND status = 'in_progress'`,
+            [targetStatus, submittedTs, attemptId]
+          );
+        } catch {}
+      }
       return existingResult;
     }
 
