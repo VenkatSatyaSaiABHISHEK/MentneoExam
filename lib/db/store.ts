@@ -4153,8 +4153,10 @@ export const db = {
     try {
       const pool = getPgPool();
       await pool.query(
-        `UPDATE student_attempts
-         SET cheating_warnings = 0
+        `UPDATE examination_attempts
+         SET cheating_warnings = 0,
+             status = CASE WHEN status = 'terminated' THEN 'in_progress' ELSE status END,
+             submitted_at = CASE WHEN status = 'terminated' THEN NULL ELSE submitted_at END
          WHERE registration_id = $1`,
         [registrationId]
       );
