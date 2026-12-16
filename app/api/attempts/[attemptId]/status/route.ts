@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db/store';
+import { isValidAnnouncement } from '@/lib/utils';
 
 export async function GET(
   req: Request,
@@ -52,7 +53,7 @@ export async function GET(
       if (round) {
         const exam = await db.getExaminationById(round.examination_id);
         if (exam) {
-          emergencyAnnouncement = exam.emergency_announcement || null;
+          emergencyAnnouncement = isValidAnnouncement(exam.emergency_announcement) ? exam.emergency_announcement : null;
           isExamPaused = exam.status === 'paused';
         }
       }

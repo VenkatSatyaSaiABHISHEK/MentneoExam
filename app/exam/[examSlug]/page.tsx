@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Examination, ExaminationRound, Student } from '@/types';
-import { formatDuration, appendStudentIdToUrl } from '@/lib/utils';
+import { formatDuration, appendStudentIdToUrl, isValidAnnouncement } from '@/lib/utils';
 
 function ExamRegistrationContent() {
   const params = useParams();
@@ -64,7 +64,7 @@ function ExamRegistrationContent() {
   const [broadcastRemainingSec, setBroadcastRemainingSec] = React.useState<number>(60);
 
   React.useEffect(() => {
-    if (!exam?.emergency_announcement) return;
+    if (!isValidAnnouncement(exam?.emergency_announcement)) return;
     if (dismissedBroadcast === exam.emergency_announcement) return;
 
     setBroadcastRemainingSec(60);
@@ -385,7 +385,7 @@ function ExamRegistrationContent() {
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#faf9fe] dark:bg-[#0d0c1d] text-[#1d1a4a] dark:text-[#f4f3ff] transition-colors">
       <Navbar />
 
-      {exam.emergency_announcement && dismissedBroadcast !== exam.emergency_announcement && (
+      {isValidAnnouncement(exam.emergency_announcement) && dismissedBroadcast !== exam.emergency_announcement && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 flex items-center justify-between text-amber-950 dark:text-amber-200 text-xs font-semibold shadow-xs">
           <div className="max-w-6xl mx-auto flex items-center justify-center gap-2 flex-1 text-center">
             <Megaphone className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 animate-bounce" />

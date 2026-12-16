@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { CodingSandbox } from '@/components/exam/coding-sandbox';
-import { formatTimeRemaining, cn, appendStudentIdToUrl } from '@/lib/utils';
+import { formatTimeRemaining, cn, appendStudentIdToUrl, isValidAnnouncement } from '@/lib/utils';
 import { Question, ExaminationAttempt, AttemptAnswer, Student, ExaminationRound } from '@/types';
 import { offlineSync, QueuedAnswer } from '@/lib/exam/offline-sync';
 import { sounds } from '@/lib/audio/sound-effects';
@@ -76,7 +76,7 @@ function ExaminationEngineContent() {
   const [broadcastRemainingSec, setBroadcastRemainingSec] = React.useState<number>(60);
 
   React.useEffect(() => {
-    if (!emergencyAnnouncement) return;
+    if (!isValidAnnouncement(emergencyAnnouncement)) return;
     if (dismissedBroadcast === emergencyAnnouncement) return;
 
     setBroadcastRemainingSec(60);
@@ -426,8 +426,10 @@ function ExaminationEngineContent() {
             router.push(`/exam/${slug}/result?disqualified=true`);
             return;
           }
-          if (json.data.emergencyAnnouncement) {
+          if (isValidAnnouncement(json.data.emergencyAnnouncement)) {
             setEmergencyAnnouncement(json.data.emergencyAnnouncement);
+          } else {
+            setEmergencyAnnouncement(null);
           }
           if (json.data.isExpired || json.data.status !== 'in_progress') {
             handleForceAutoSubmit('Examination deadline expired on the server.');
@@ -1127,7 +1129,7 @@ function ExaminationEngineContent() {
       </header>
 
       {/* Proctor Emergency Announcement Banner with 60s Auto-Hide */}
-      {emergencyAnnouncement && dismissedBroadcast !== emergencyAnnouncement && (
+      {isValidAnnouncement(emergencyAnnouncement) && dismissedBroadcast !== emergencyAnnouncement && (
         <div className="bg-amber-500/15 border-b border-amber-500/30 px-4 py-2.5 flex items-center justify-between text-amber-950 dark:text-amber-200 text-xs font-semibold shadow-xs z-20">
           <div className="max-w-6xl mx-auto flex items-center justify-center gap-2.5 flex-1 text-center">
             <Megaphone className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 animate-bounce" />

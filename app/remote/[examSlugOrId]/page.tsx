@@ -39,7 +39,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { formatTimeRemaining } from '@/lib/utils';
+import { formatTimeRemaining, isValidAnnouncement } from '@/lib/utils';
 
 // Double Confirmation Modal State
 interface ConfirmModalState {
@@ -661,7 +661,7 @@ function ExamRemoteContent() {
       {/* Main Content Area (Max Width for authentic mobile feel) */}
       <main className="max-w-md mx-auto px-4 pt-4 space-y-4">
         {/* Active Emergency Broadcast Notification Banner (if any) */}
-        {exam.emergency_announcement && (
+        {isValidAnnouncement(exam.emergency_announcement) && (
           <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start justify-between gap-3 shadow-2xs">
             <div className="flex items-start gap-2">
               <Megaphone className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 animate-bounce" />
@@ -1077,7 +1077,7 @@ function ExamRemoteContent() {
             </div>
 
             {/* Current Active Announcement (if any) */}
-            {exam.emergency_announcement && (
+            {isValidAnnouncement(exam.emergency_announcement) && (
               <div className="bg-white rounded-2xl border border-amber-200 p-4 shadow-xs space-y-2 bg-amber-50/30">
                 <div className="flex items-center justify-between">
                   <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider">

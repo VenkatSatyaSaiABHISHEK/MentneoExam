@@ -44,3 +44,13 @@ export function appendStudentIdToUrl(url: string, sid?: string | null): string {
   return qs ? `${path}?${qs}` : path;
 }
 
+/**
+ * Returns true only when an emergency announcement contains a real message
+ * (ignoring empty strings or placeholder values like "None", "null", "N/A").
+ */
+export function isValidAnnouncement(msg?: string | null): msg is string {
+  if (!msg) return false;
+  const normalized = msg.trim().toLowerCase();
+  return normalized.length > 0 && normalized !== "none" && normalized !== "null" && normalized !== "n/a" && normalized !== "na";
+}
+
