@@ -1059,11 +1059,13 @@ export const db = {
       // Ensure columns and constraints exist safely
       await pool.query(`
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS examination_id TEXT;
+        ALTER TABLE public.students ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS phone TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS branch TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS specialization TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS college TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS year_of_study TEXT;
+        ALTER TABLE public.students ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
         ALTER TABLE public.students DROP CONSTRAINT IF EXISTS students_email_key;
         ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
@@ -1147,11 +1149,13 @@ export const db = {
         DROP INDEX IF EXISTS public.students_email_idx CASCADE;
         DROP INDEX IF EXISTS public.students_email_unique CASCADE;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS examination_id TEXT;
+        ALTER TABLE public.students ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS phone TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS branch TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS specialization TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS college TEXT;
         ALTER TABLE public.students ADD COLUMN IF NOT EXISTS year_of_study TEXT;
+        ALTER TABLE public.students ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
         ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS login_id TEXT;
         ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
       `).catch(() => { });

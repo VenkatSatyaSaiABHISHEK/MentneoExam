@@ -160,11 +160,13 @@ export async function ensureDatabaseSchema(): Promise<{ success: boolean; messag
       ALTER TABLE public.examinations ADD COLUMN IF NOT EXISTS admission_locked BOOLEAN DEFAULT false;
       ALTER TABLE public.examinations ADD COLUMN IF NOT EXISTS emergency_announcement TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS examination_id TEXT;
+      ALTER TABLE public.students ADD COLUMN IF NOT EXISTS login_id TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS phone TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS branch TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS specialization TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS college TEXT;
       ALTER TABLE public.students ADD COLUMN IF NOT EXISTS year_of_study TEXT;
+      ALTER TABLE public.students ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
       ALTER TABLE public.students DROP CONSTRAINT IF EXISTS students_email_key;
       ALTER TABLE public.registrations ADD COLUMN IF NOT EXISTS login_id TEXT;
       ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
@@ -172,8 +174,10 @@ export async function ensureDatabaseSchema(): Promise<{ success: boolean; messag
       ALTER TABLE public.examination_attempts ADD COLUMN IF NOT EXISTS assigned_question_ids JSONB DEFAULT '[]'::jsonb;
       ALTER TABLE public.examination_attempts ADD COLUMN IF NOT EXISTS ip_address TEXT;
       ALTER TABLE public.examination_attempts ADD COLUMN IF NOT EXISTS user_agent TEXT;
+      ALTER TABLE public.examination_attempts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
       ALTER TABLE public.examination_rounds ADD COLUMN IF NOT EXISTS question_selection_strategy TEXT DEFAULT 'random';
       ALTER TABLE public.examination_rounds ADD COLUMN IF NOT EXISTS next_round_delay_seconds INTEGER DEFAULT 60;
+      ALTER TABLE public.examination_rounds ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
     `);
 
     // 10. Attempt Answers Table
