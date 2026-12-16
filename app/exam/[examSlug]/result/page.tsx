@@ -84,24 +84,51 @@ function StudentResultContent() {
           return;
         }
 
-        // Check local storage for direct submission result
+        // Check local storage for direct submission result (normalize { result, qualification, round } shape)
         let directResult: any = null;
         if (typeof window !== 'undefined') {
           try {
             const storedRes = localStorage.getItem(`mentneo_result_${attemptId}`);
-            if (storedRes) directResult = JSON.parse(storedRes);
+            if (storedRes) {
+              const parsed = JSON.parse(storedRes);
+              directResult = parsed?.result
+                ? {
+                    ...parsed.result,
+                    roundNumber: parsed.round?.round_number ?? parsed.result?.roundNumber,
+                  }
+                : parsed;
+            }
           } catch {}
         }
 
         // Fetch live results for the exam
         if (found) {
-          const resultsRes = await fetch(`/api/examinations/${found.id}/results`);
-          const resultsJson = await resultsRes.json();
-          const myRow = resultsJson.success && resultsJson.data?.rows
+          let resultsRes = await fetch(`/api/examinations/${found.id}/results`);
+          let resultsJson = await resultsRes.json();
+          let myRow = resultsJson.success && resultsJson.data?.rows
             ? resultsJson.data.rows.find((r: any) => r.attemptId === attemptId)
             : null;
 
-          const activeResult = myRow || directResult;
+          // Self-heal: if monitoring still shows in_progress while student reached /result, finalize submission now
+          if (myRow && myRow.attemptStatus === 'in_progress') {
+            try {
+              const subRes = await fetch(`/api/attempts/${attemptId}/submit`, { method: 'POST' });
+              const subJson = await subRes.json();
+              if (subRes.ok && subJson.success && subJson.data?.result) {
+                directResult = {
+                  ...subJson.data.result,
+                  roundNumber: subJson.data.round?.round_number ?? myRow.roundNumber,
+                };
+                resultsRes = await fetch(`/api/examinations/${found.id}/results`);
+                resultsJson = await resultsRes.json();
+                myRow = resultsJson.success && resultsJson.data?.rows
+                  ? resultsJson.data.rows.find((r: any) => r.attemptId === attemptId)
+                  : myRow;
+              }
+            } catch {}
+          }
+
+          const activeResult = (myRow && myRow.attemptStatus !== 'in_progress') ? myRow : (directResult || myRow);
           if (activeResult) {
             const scoreVal = activeResult.score ?? 0;
             const totalVal = activeResult.totalMarks || activeResult.total_marks || 30;

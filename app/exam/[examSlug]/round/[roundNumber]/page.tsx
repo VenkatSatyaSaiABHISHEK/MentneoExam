@@ -112,12 +112,20 @@ function ExaminationEngineContent() {
   const [briefingModalOpen, setBriefingModalOpen] = React.useState(false);
   const [briefingCountdown, setBriefingCountdown] = React.useState(15);
   const [briefingConfirmed, setBriefingConfirmed] = React.useState(false);
+  const [retryTick, setRetryTick] = React.useState(0);
+  const [initError, setInitError] = React.useState<{
+    message: string;
+    code?: 'not_eligible' | 'not_qualified' | 'empty_questions' | 'network_error';
+    prevRoundNumber?: number;
+    prevAttemptId?: string;
+  } | null>(null);
 
   // 1. Initial Load: Register / Start Attempt
   React.useEffect(() => {
     async function initEngine() {
       try {
         setLoading(true);
+        setInitError(null);
         // Load exam details directly by slug (O(1) lookup without full catalog scan)
         const examRes = await fetch(`/api/examinations/by-slug/${slug}`);
         const examJson = await examRes.json();
@@ -185,33 +193,67 @@ function ExaminationEngineContent() {
           }
         }
 
-        // Start Attempt (server-authoritative)
-        const startRes = await fetch('/api/attempts/start', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            registrationId: regId,
-            roundId: round.id,
-          }),
-        });
-        const startData = await startRes.json();
+        // Start Attempt (server-authoritative) with automatic transient retry
+        let startRes: Response | null = null;
+        let startData: any = null;
+        for (let attemptTry = 0; attemptTry < 3; attemptTry++) {
+          try {
+            startRes = await fetch('/api/attempts/start', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                registrationId: regId,
+                roundId: round.id,
+              }),
+            });
+            startData = await startRes.json();
+            if (startRes.ok && startData.success) break;
+            // Do not retry deterministic 403/404/400 rejections
+            if (startRes.status >= 400 && startRes.status < 500) break;
+          } catch {
+            // Transient network error, retry after short delay
+          }
+          if (attemptTry < 2) {
+            await new Promise((r) => setTimeout(r, 700 * (attemptTry + 1)));
+          }
+        }
 
-        if (!startRes.ok || !startData.success) {
-          if (startData.isDisqualified) {
+        if (!startRes || !startData || !startRes.ok || !startData.success) {
+          if (startData?.isDisqualified) {
             toast.error(startData.error || 'You have been disqualified from this examination.');
             router.push(`/exam/${slug}/result?disqualified=true`);
             return;
           }
-          if (startData.alreadySubmitted && startData.attemptId) {
+          if (startData?.alreadySubmitted && startData?.attemptId) {
             toast.error('You have already completed this examination round. Duplicate attempts are prohibited.');
             router.push(`/exam/${slug}/result?attemptId=${startData.attemptId}`);
             return;
           }
-          toast.error(startData.error || 'Failed to initialize attempt.');
+          const errMsg = startData?.error || 'Failed to initialize examination round. Please retry.';
+          const errCode = startData?.notQualified
+            ? 'not_qualified'
+            : startData?.notEligible
+            ? 'not_eligible'
+            : 'network_error';
+          setInitError({
+            message: errMsg,
+            code: errCode,
+            prevRoundNumber: startData?.prevRoundNumber ?? (roundNum > 1 ? roundNum - 1 : undefined),
+            prevAttemptId: startData?.prevAttemptId ?? undefined,
+          });
+          setQuestions([]);
+          toast.error(errMsg);
           return;
         }
 
         const { attempt: att, questions: qs, answers: savedAns, secondsRemaining: secRem } = startData.data;
+
+        if (!Array.isArray(qs) || qs.length === 0) {
+          setInitError({
+            message: 'Round questions could not be loaded for your session. Click Retry to synchronize with the question bank.',
+            code: 'empty_questions',
+          });
+        }
 
         setAttempt(att);
         setQuestions(qs);
@@ -307,7 +349,7 @@ function ExaminationEngineContent() {
     }
 
     initEngine();
-  }, [slug, roundNum, router]);
+  }, [slug, roundNum, router, retryTick]);
 
   // Briefing 15-second countdown timer
   React.useEffect(() => {
@@ -821,9 +863,25 @@ function ExaminationEngineContent() {
 
     try {
       await flushPendingAnswers();
-      await fetch(`/api/attempts/${attempt.id}/submit`, {
-        method: 'POST',
-      });
+      let submittedData: any = null;
+      for (let i = 0; i < 2; i++) {
+        try {
+          const res = await fetch(`/api/attempts/${attempt.id}/submit`, {
+            method: 'POST',
+          });
+          const data = await res.json();
+          if (res.ok && data.success) {
+            submittedData = data.data;
+            break;
+          }
+        } catch { }
+        if (i === 0) await new Promise((r) => setTimeout(r, 500));
+      }
+      if (submittedData && typeof window !== 'undefined') {
+        try {
+          localStorage.setItem(`mentneo_result_${attempt.id}`, JSON.stringify(submittedData));
+        } catch { }
+      }
       router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
     } catch {
       router.push(`/exam/${slug}/result?attemptId=${attempt.id}`);
@@ -1302,9 +1360,44 @@ function ExaminationEngineContent() {
               </div>
             )
           ) : (
-            <div className="flex flex-col items-center justify-center flex-1 text-center text-gray-500">
-              <HelpCircle className="w-8 h-8 mb-2 text-gray-400" />
-              <p>No questions configured for this round.</p>
+            <div className="flex flex-col items-center justify-center flex-1 text-center p-6 max-w-md mx-auto">
+              <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 flex items-center justify-center mb-4">
+                <AlertTriangle className="w-6 h-6 text-amber-600 dark:text-amber-400" />
+              </div>
+              <h3 className="text-base font-bold text-[#1d1a4a] dark:text-[#f4f3ff] mb-2">
+                {initError?.code === 'not_qualified'
+                  ? `Round ${roundNum} Qualification Check`
+                  : initError?.code === 'not_eligible'
+                  ? `Round ${initError.prevRoundNumber || roundNum - 1} Completion Required`
+                  : 'Unable to Load Round Session'}
+              </h3>
+              <p className="text-sm text-[#554e80] dark:text-[#a8a1dc] mb-6 leading-relaxed">
+                {initError?.message || 'No questions configured for this round.'}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button
+                  variant="primary"
+                  onClick={() => setRetryTick((t) => t + 1)}
+                  className="gap-2"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  Retry Loading Round
+                </Button>
+                {initError?.prevAttemptId && (
+                  <Button
+                    variant="outline"
+                    onClick={() => router.push(`/exam/${slug}/result?attemptId=${initError.prevAttemptId}`)}
+                  >
+                    View Round {initError.prevRoundNumber || roundNum - 1} Result
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() => router.push(`/exam/${slug}`)}
+                >
+                  Back to Exam Portal
+                </Button>
+              </div>
             </div>
           )}
         </main>

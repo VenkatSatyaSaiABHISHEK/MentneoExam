@@ -61,6 +61,20 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
+    if (error?.disqualified || error?.notQualified || error?.notEligible) {
+      return NextResponse.json(
+        {
+          success: false,
+          isDisqualified: Boolean(error.disqualified),
+          notQualified: Boolean(error.notQualified),
+          notEligible: Boolean(error.notEligible),
+          prevRoundNumber: error.prevRoundNumber ?? null,
+          prevAttemptId: error.prevAttemptId ?? null,
+          error: error.message || 'You are not eligible to start this examination round.',
+        },
+        { status: 403 }
+      );
+    }
     const message = error instanceof Error ? error.message : 'Failed to start attempt.';
     return NextResponse.json({ success: false, error: message }, { status: 500 });
   }

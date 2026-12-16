@@ -2652,44 +2652,78 @@ export const db = {
     if (!round) throw new Error('Round not found');
 
     // Strict multi-round progression check: If round > 1, verify student passed previous round
+    let prevRoundRef: ExaminationRound | undefined;
+    let prevAttemptRef: ExaminationAttempt | undefined;
+    let prevResultRef: ExaminationResult | null = null;
     if (round.round_number > 1) {
       const allRounds = await this.getRoundsByExamId(round.examination_id);
       allRounds.sort((a, b) => a.round_number - b.round_number);
-      const prevRound = allRounds.find((r) => r.round_number === round.round_number - 1);
-      if (prevRound) {
-        let prevResult: ExaminationResult | null = null;
-        for (const res of store.results.values()) {
-          if (res.registration_id === params.registrationId && res.round_id === prevRound.id) {
-            prevResult = res;
-            break;
-          }
-        }
-        if (!prevResult) {
+      prevRoundRef = allRounds.find((r) => r.round_number === round.round_number - 1);
+      if (prevRoundRef) {
+        prevAttemptRef = store.attempts.get(store.attemptByRegAndRound?.get(`${params.registrationId}_${prevRoundRef.id}`) || '');
+        if (!prevAttemptRef) {
           try {
             const pool = getPgPool();
-            const { rows: pgRes } = await pool.query(
-              'SELECT * FROM examination_results WHERE registration_id = $1 AND round_id = $2',
-              [params.registrationId, prevRound.id]
+            const { rows } = await pool.query(
+              'SELECT * FROM examination_attempts WHERE registration_id = $1 AND round_id = $2 ORDER BY created_at DESC LIMIT 1',
+              [params.registrationId, prevRoundRef.id]
             );
-            if (pgRes.length > 0) {
-              prevResult = pgRes[0] as any;
+            if (rows.length > 0) {
+              prevAttemptRef = rows[0] as ExaminationAttempt;
+              store.attempts.set(prevAttemptRef.id, prevAttemptRef);
+              store.attemptByRegAndRound.set(`${params.registrationId}_${prevRoundRef.id}`, prevAttemptRef.id);
             }
           } catch { }
         }
 
-        if (!prevResult) {
+        if (prevAttemptRef && prevAttemptRef.status === 'in_progress' && prevAttemptRef.deadline_at && Date.now() >= new Date(prevAttemptRef.deadline_at).getTime()) {
+          await this.submitAttempt(prevAttemptRef.id, true);
+          prevAttemptRef = store.attempts.get(prevAttemptRef.id) || prevAttemptRef;
+        }
+
+        if (prevAttemptRef) {
+          prevResultRef = store.results.get(prevAttemptRef.id) || (await this.getAttemptResult(prevAttemptRef.id));
+        }
+
+        if (!prevResultRef) {
+          for (const res of store.results.values()) {
+            if (res.registration_id === params.registrationId && res.round_id === prevRoundRef.id) {
+              prevResultRef = res;
+              break;
+            }
+          }
+        }
+        if (!prevResultRef) {
+          try {
+            const pool = getPgPool();
+            const { rows: pgRes } = await pool.query(
+              'SELECT * FROM examination_results WHERE registration_id = $1 AND round_id = $2 ORDER BY evaluated_at DESC LIMIT 1',
+              [params.registrationId, prevRoundRef.id]
+            );
+            if (pgRes.length > 0) {
+              prevResultRef = pgRes[0] as any;
+              if (prevResultRef) store.results.set(prevResultRef.attempt_id, prevResultRef);
+            }
+          } catch { }
+        }
+
+        if (!prevResultRef) {
           const err: any = new Error(
-            `NOT_ELIGIBLE: You have not completed Round ${prevRound.round_number} (${prevRound.name}) yet. You must complete Round ${prevRound.round_number} first.`
+            `NOT_ELIGIBLE: You have not completed Round ${prevRoundRef.round_number} (${prevRoundRef.name}) yet. You must complete Round ${prevRoundRef.round_number} first.`
           );
           err.notEligible = true;
+          err.prevRoundNumber = prevRoundRef.round_number;
+          err.prevAttemptId = prevAttemptRef?.id;
           throw err;
         }
 
-        if (prevResult.is_qualified !== true) {
+        if (prevResultRef.is_qualified !== true) {
           const err: any = new Error(
-            `DISQUALIFIED: You did not score the minimum qualifying marks in Round ${prevRound.round_number} (${prevRound.name}). You are disqualified from advancing to Round ${round.round_number}.`
+            `CANDIDATE_NOT_QUALIFIED: You did not score the minimum qualifying marks in Round ${prevRoundRef.round_number} (${prevRoundRef.name}). You are not eligible for Round ${round.round_number}.`
           );
-          err.disqualified = true;
+          err.notQualified = true;
+          err.prevRoundNumber = prevRoundRef.round_number;
+          err.prevAttemptId = prevAttemptRef?.id;
           throw err;
         }
       }
@@ -2785,11 +2819,19 @@ export const db = {
         .filter((q): q is Question => Boolean(q))
         .map((q) => ({ ...q, correct_option_label: undefined })); // Strip answer keys
 
-      // Fallback: If in-memory map was missing questions, populate from pool
+      // Fallback: If in-memory map was missing questions, sample/populate from pool and persist
       if (questions.length === 0 && pool.length > 0) {
         const targetCount = Math.min(round.total_questions || 30, pool.length);
-        questions = pool.slice(0, targetCount).map((q) => ({ ...q, correct_option_label: undefined }));
+        const sampled = round.question_selection_strategy === 'sequential' ? pool.slice(0, targetCount) : shuffleArray(pool).slice(0, targetCount);
+        questions = sampled.map((q) => ({ ...q, correct_option_label: undefined }));
         existing.assigned_question_ids = questions.map((q) => q.id);
+        try {
+          const pgPool = getPgPool();
+          await pgPool.query(
+            'UPDATE examination_attempts SET assigned_question_ids = $1 WHERE id = $2',
+            [JSON.stringify(existing.assigned_question_ids), existing.id]
+          );
+        } catch { }
       }
 
       // Ensure deadline_at is a valid timestamp
@@ -2880,72 +2922,43 @@ export const db = {
     let deadline = new Date(now.getTime() + round.duration_minutes * 60 * 1000);
 
     // Continuous server-authoritative timeline synchronization for multi-round progression
-    if (round.round_number > 1) {
-      const allExamRounds = await this.getRoundsByExamId(round.examination_id);
-      allExamRounds.sort((a, b) => a.round_number - b.round_number);
-      const prevRound = allExamRounds.find((r) => r.round_number === round.round_number - 1);
-      if (prevRound) {
-        let prevAttempt = store.attempts.get(store.attemptByRegAndRound?.get(`${params.registrationId}_${prevRound.id}`) || '');
-        if (!prevAttempt) {
-          try {
-            const pool = getPgPool();
-            const { rows } = await pool.query(
-              'SELECT * FROM examination_attempts WHERE registration_id = $1 AND round_id = $2 LIMIT 1',
-              [params.registrationId, prevRound.id]
-            );
-            if (rows.length > 0) {
-              prevAttempt = rows[0] as ExaminationAttempt;
-            }
-          } catch { }
-        }
+    if (round.round_number > 1 && prevRoundRef && prevAttemptRef) {
+      const prevEndTime = prevAttemptRef.submitted_at
+        ? new Date(prevAttemptRef.submitted_at).getTime()
+        : new Date(prevAttemptRef.deadline_at || Date.now()).getTime();
+      const delayMs = (prevRoundRef.next_round_delay_seconds || 60) * 1000;
+      const scheduledStartMs = prevEndTime + delayMs;
+      const durationMs = (round.duration_minutes || 20) * 60 * 1000;
+      const scheduledDeadlineMs = scheduledStartMs + durationMs;
 
-        if (prevAttempt && prevAttempt.status === 'in_progress' && prevAttempt.deadline_at && Date.now() >= new Date(prevAttempt.deadline_at).getTime()) {
-          await this.submitAttempt(prevAttempt.id, true);
-          prevAttempt = store.attempts.get(prevAttempt.id) || prevAttempt;
-        }
+      if (Date.now() >= scheduledDeadlineMs) {
+        const attemptId = `attempt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+        const timedOutAttempt: ExaminationAttempt = {
+          id: attemptId,
+          registration_id: params.registrationId,
+          round_id: params.roundId,
+          started_at: new Date(scheduledStartMs).toISOString(),
+          deadline_at: new Date(scheduledDeadlineMs).toISOString(),
+          submitted_at: new Date(scheduledDeadlineMs).toISOString(),
+          status: 'timed_out',
+          assigned_question_ids: [],
+          cheating_warnings: 0,
+          ip_address: params.ipAddress || null,
+          user_agent: params.userAgent || null,
+          created_at: new Date().toISOString(),
+        };
+        store.attempts.set(attemptId, timedOutAttempt);
+        await this.submitAttempt(attemptId, true);
+        const err: any = new Error('EXAM_ALREADY_SUBMITTED: The allocated time window for this round has expired.');
+        err.alreadySubmitted = true;
+        err.attemptId = attemptId;
+        err.attemptStatus = 'timed_out';
+        throw err;
+      }
 
-        const prevResult = prevAttempt ? (store.results.get(prevAttempt.id) || await this.getAttemptResult(prevAttempt.id)) : null;
-        if (!prevResult || !prevResult.is_qualified) {
-          const err: any = new Error(`CANDIDATE_NOT_QUALIFIED: You did not qualify for Round ${round.round_number}.`);
-          err.notQualified = true;
-          throw err;
-        }
-
-        const prevEndTime = prevAttempt?.submitted_at ? new Date(prevAttempt.submitted_at).getTime() : new Date(prevAttempt?.deadline_at || Date.now()).getTime();
-        const delayMs = (prevRound.next_round_delay_seconds || 60) * 1000;
-        const scheduledStartMs = prevEndTime + delayMs;
-        const durationMs = (round.duration_minutes || 20) * 60 * 1000;
-        const scheduledDeadlineMs = scheduledStartMs + durationMs;
-
-        if (Date.now() >= scheduledDeadlineMs) {
-          const attemptId = `attempt-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
-          const timedOutAttempt: ExaminationAttempt = {
-            id: attemptId,
-            registration_id: params.registrationId,
-            round_id: params.roundId,
-            started_at: new Date(scheduledStartMs).toISOString(),
-            deadline_at: new Date(scheduledDeadlineMs).toISOString(),
-            submitted_at: new Date(scheduledDeadlineMs).toISOString(),
-            status: 'timed_out',
-            assigned_question_ids: [],
-            cheating_warnings: 0,
-            ip_address: params.ipAddress || null,
-            user_agent: params.userAgent || null,
-            created_at: new Date().toISOString(),
-          };
-          store.attempts.set(attemptId, timedOutAttempt);
-          await this.submitAttempt(attemptId, true);
-          const err: any = new Error('EXAM_ALREADY_SUBMITTED: The allocated time window for this round has expired.');
-          err.alreadySubmitted = true;
-          err.attemptId = attemptId;
-          err.attemptStatus = 'timed_out';
-          throw err;
-        }
-
-        if (Date.now() > scheduledStartMs) {
-          now = new Date(scheduledStartMs);
-          deadline = new Date(scheduledDeadlineMs);
-        }
+      if (Date.now() > scheduledStartMs) {
+        now = new Date(scheduledStartMs);
+        deadline = new Date(scheduledDeadlineMs);
       }
     }
 
@@ -2976,7 +2989,7 @@ export const db = {
       await pool.query(
         `INSERT INTO examination_attempts (id, registration_id, round_id, started_at, deadline_at, status, assigned_question_ids, cheating_warnings, ip_address, user_agent, created_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (id) DO UPDATE SET
+         ON CONFLICT (registration_id, round_id) DO UPDATE SET
            deadline_at = EXCLUDED.deadline_at,
            status = EXCLUDED.status,
            assigned_question_ids = EXCLUDED.assigned_question_ids`,
@@ -3348,14 +3361,14 @@ export const db = {
       try {
         const pool = getPgPool();
         await pool.query(
-          `INSERT INTO examination_results (id, attempt_id, registration_id, round_id, score, total_marks, qualifying_marks, is_qualified, correct_count, wrong_count, unanswered_count, evaluated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-           ON CONFLICT (id) DO UPDATE SET score = EXCLUDED.score, is_qualified = EXCLUDED.is_qualified, evaluated_at = EXCLUDED.evaluated_at`,
-          [result.id, result.attempt_id, result.registration_id, result.round_id, result.score, result.total_marks, result.qualifying_marks, result.is_qualified, result.correct_count, result.wrong_count, result.unanswered_count, result.evaluated_at]
-        );
-        await pool.query(
           `UPDATE examination_attempts SET status = $1, submitted_at = $2 WHERE id = $3`,
           [targetStatus, submittedTimestamp, attemptId]
+        );
+        await pool.query(
+          `INSERT INTO examination_results (id, attempt_id, registration_id, round_id, score, total_marks, qualifying_marks, is_qualified, correct_count, wrong_count, unanswered_count, evaluated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+           ON CONFLICT (attempt_id) DO UPDATE SET score = EXCLUDED.score, is_qualified = EXCLUDED.is_qualified, correct_count = EXCLUDED.correct_count, wrong_count = EXCLUDED.wrong_count, unanswered_count = EXCLUDED.unanswered_count, evaluated_at = EXCLUDED.evaluated_at`,
+          [result.id, result.attempt_id, result.registration_id, result.round_id, result.score, result.total_marks, result.qualifying_marks, result.is_qualified, result.correct_count, result.wrong_count, result.unanswered_count, result.evaluated_at]
         );
       } catch (pgErr) {
         console.warn('[submitAttempt] Local PG save warning:', pgErr);
@@ -3564,22 +3577,32 @@ export const db = {
           [roundIdList]
         );
         for (const a of pgAttempts) {
-          const attemptObj: ExaminationAttempt = {
-            id: a.id,
-            registration_id: a.registration_id,
-            round_id: a.round_id,
-            started_at: a.started_at,
-            deadline_at: a.deadline_at,
-            submitted_at: a.submitted_at,
-            status: a.status,
-            assigned_question_ids: Array.isArray(a.assigned_question_ids) ? a.assigned_question_ids : [],
-            cheating_warnings: a.cheating_warnings || 0,
-            ip_address: a.ip_address,
-            user_agent: a.user_agent,
-            created_at: a.created_at,
-          };
+          const existingInMem = store.attempts.get(a.id);
+          const isMemFinalized = existingInMem && existingInMem.status !== 'in_progress';
+          const attemptObj: ExaminationAttempt = isMemFinalized
+            ? existingInMem
+            : {
+                id: a.id,
+                registration_id: a.registration_id,
+                round_id: a.round_id,
+                started_at: a.started_at,
+                deadline_at: a.deadline_at,
+                submitted_at: a.submitted_at,
+                status: a.status,
+                assigned_question_ids: Array.isArray(a.assigned_question_ids) ? a.assigned_question_ids : [],
+                cheating_warnings: a.cheating_warnings || 0,
+                ip_address: a.ip_address,
+                user_agent: a.user_agent,
+                created_at: a.created_at,
+              };
           attemptsMap.set(attemptObj.id, attemptObj);
           store.attempts.set(attemptObj.id, attemptObj);
+          if (isMemFinalized && a.status === 'in_progress') {
+            pool.query(
+              'UPDATE examination_attempts SET status = $1, submitted_at = $2 WHERE id = $3',
+              [existingInMem.status, existingInMem.submitted_at || new Date().toISOString(), existingInMem.id]
+            ).catch(() => {});
+          }
         }
       } catch { }
     }
@@ -3618,6 +3641,24 @@ export const db = {
           store.results.set(resObj.attempt_id, resObj);
         }
       } catch { }
+    }
+
+    // Self-heal: if a result already exists for an attempt still marked in_progress, finalize the attempt status
+    for (const [aId, att] of Array.from(attemptsMap.entries())) {
+      const existingRes = resultsMap.get(aId);
+      if (existingRes && att.status === 'in_progress') {
+        att.status = 'submitted';
+        att.submitted_at = att.submitted_at || existingRes.evaluated_at || new Date().toISOString();
+        attemptsMap.set(aId, att);
+        store.attempts.set(aId, att);
+        try {
+          const pool = getPgPool();
+          await pool.query(
+            'UPDATE examination_attempts SET status = $1, submitted_at = $2 WHERE id = $3 AND status = $4',
+            ['submitted', att.submitted_at, aId, 'in_progress']
+          );
+        } catch { }
+      }
     }
 
     // Auto-finalize any attempt whose authoritative deadline has expired
