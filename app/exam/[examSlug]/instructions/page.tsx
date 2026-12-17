@@ -89,13 +89,16 @@ function ExamInstructionsContent() {
     if (!exam) return;
 
     setStarting(true);
-    // Request fullscreen mode for proctoring deterrence
+    // Request fullscreen mode non-blocking (or with 400ms timeout) so webviews/browsers never hang
     try {
       if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
+        await Promise.race([
+          document.documentElement.requestFullscreen().catch(() => {}),
+          new Promise((resolve) => setTimeout(resolve, 400)),
+        ]);
       }
     } catch {
-      // Ignore fullscreen failure if user cancels
+      // Ignore fullscreen failure if user cancels or browser restricts it
     }
 
     // Direct student to Round 1 with their unique student ID in URL (replace history so Back doesn't return to instructions)
