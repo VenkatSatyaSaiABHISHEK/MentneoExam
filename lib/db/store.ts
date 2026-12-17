@@ -2822,9 +2822,17 @@ export const db = {
           const pool = getPgPool();
           await pool.query(
             'UPDATE examination_attempts SET assigned_question_ids = $1 WHERE id = $2',
-            [JSON.stringify(assigned), existing.id]
+            [assigned, existing.id]
           );
-        } catch { }
+        } catch {
+          try {
+            const pool = getPgPool();
+            await pool.query(
+              'UPDATE examination_attempts SET assigned_question_ids = $1 WHERE id = $2',
+              [JSON.stringify(assigned), existing.id]
+            );
+          } catch { }
+        }
       }
 
       let questions = assigned
@@ -2842,9 +2850,17 @@ export const db = {
           const pgPool = getPgPool();
           await pgPool.query(
             'UPDATE examination_attempts SET assigned_question_ids = $1 WHERE id = $2',
-            [JSON.stringify(existing.assigned_question_ids), existing.id]
+            [existing.assigned_question_ids, existing.id]
           );
-        } catch { }
+        } catch {
+          try {
+            const pgPool = getPgPool();
+            await pgPool.query(
+              'UPDATE examination_attempts SET assigned_question_ids = $1 WHERE id = $2',
+              [JSON.stringify(existing.assigned_question_ids), existing.id]
+            );
+          } catch { }
+        }
       }
 
       // Ensure deadline_at is a valid timestamp
@@ -3032,10 +3048,23 @@ export const db = {
            deadline_at = EXCLUDED.deadline_at,
            status = EXCLUDED.status,
            assigned_question_ids = EXCLUDED.assigned_question_ids`,
-        [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, JSON.stringify(attempt.assigned_question_ids), attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
+        [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, attempt.assigned_question_ids, attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
       );
     } catch (pgErr) {
-      console.warn('[startAttempt] Local PG save warning:', pgErr);
+      try {
+        const pool = getPgPool();
+        await pool.query(
+          `INSERT INTO examination_attempts (id, registration_id, round_id, started_at, deadline_at, status, assigned_question_ids, cheating_warnings, ip_address, user_agent, created_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+           ON CONFLICT (registration_id, round_id) DO UPDATE SET
+             deadline_at = EXCLUDED.deadline_at,
+             status = EXCLUDED.status,
+             assigned_question_ids = EXCLUDED.assigned_question_ids`,
+          [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, JSON.stringify(attempt.assigned_question_ids), attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
+        );
+      } catch (pgErr2) {
+        console.warn('[startAttempt] Local PG save warning:', pgErr2 || pgErr);
+      }
     }
 
     // Update registration status to 'started'

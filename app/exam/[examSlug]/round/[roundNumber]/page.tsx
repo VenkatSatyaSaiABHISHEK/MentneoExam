@@ -580,14 +580,19 @@ function ExaminationEngineContent() {
   const requestExamFullscreen = async () => {
     try {
       if (document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
+        await Promise.race([
+          document.documentElement.requestFullscreen(),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 500)),
+        ]);
       } else if ((document.documentElement as any).webkitRequestFullscreen) {
         await (document.documentElement as any).webkitRequestFullscreen();
       }
       setIsInFullscreen(true);
       setFullscreenPromptOpen(false);
     } catch {
-      toast.error('Fullscreen mode is mandatory. Please click to allow fullscreen.');
+      // Allow continuing if browser/webview blocks fullscreen API so candidate is not trapped
+      setFullscreenPromptOpen(false);
+      toast.warning('Fullscreen restricted by this browser. Continuing under proctoring monitoring.');
     }
   };
 
