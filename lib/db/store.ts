@@ -1071,45 +1071,77 @@ export const db = {
         ALTER TABLE public.registrations DROP CONSTRAINT IF EXISTS registrations_examination_id_fkey;
       `).catch(() => { });
 
-      await pool.query(`
-        INSERT INTO students (id, roll_number, login_id, full_name, email, phone, branch, specialization, college, year_of_study, attributes, examination_id, created_at, updated_at)
-        VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
-        ON CONFLICT (roll_number) DO UPDATE SET
-          full_name = EXCLUDED.full_name,
-          email = EXCLUDED.email,
-          phone = COALESCE(NULLIF(EXCLUDED.phone, ''), students.phone),
-          branch = COALESCE(NULLIF(EXCLUDED.branch, ''), students.branch),
-          specialization = COALESCE(NULLIF(EXCLUDED.specialization, ''), students.specialization),
-          college = COALESCE(NULLIF(EXCLUDED.college, ''), students.college),
-          year_of_study = COALESCE(NULLIF(EXCLUDED.year_of_study, ''), students.year_of_study),
-          attributes = EXCLUDED.attributes,
-          examination_id = EXCLUDED.examination_id,
-          updated_at = NOW()
-      `, [
-        student.id,
-        student.roll_number,
-        student.full_name,
-        student.email,
-        student.phone || null,
-        student.branch || null,
-        student.specialization || null,
-        student.college || null,
-        student.year_of_study || null,
-        JSON.stringify(student.attributes || {}),
-        examTargetId,
-      ]);
+      const existingSt = await pool.query(
+        'SELECT id FROM students WHERE UPPER(roll_number) = $1 LIMIT 1',
+        [cleanRoll]
+      );
+      if (existingSt.rows.length > 0) {
+        student.id = existingSt.rows[0].id;
+        await pool.query(`
+          UPDATE students SET
+            full_name = $1,
+            email = $2,
+            login_id = $3,
+            phone = COALESCE(NULLIF($4, ''), phone),
+            branch = COALESCE(NULLIF($5, ''), branch),
+            specialization = COALESCE(NULLIF($6, ''), specialization),
+            college = COALESCE(NULLIF($7, ''), college),
+            year_of_study = COALESCE(NULLIF($8, ''), year_of_study),
+            attributes = $9,
+            examination_id = $10,
+            updated_at = NOW()
+          WHERE id = $11
+        `, [
+          student.full_name,
+          student.email,
+          student.roll_number,
+          student.phone || null,
+          student.branch || null,
+          student.specialization || null,
+          student.college || null,
+          student.year_of_study || null,
+          JSON.stringify(student.attributes || {}),
+          examTargetId,
+          student.id,
+        ]);
+      } else {
+        await pool.query(`
+          INSERT INTO students (id, roll_number, login_id, full_name, email, phone, branch, specialization, college, year_of_study, attributes, examination_id, created_at, updated_at)
+          VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
+          ON CONFLICT (id) DO UPDATE SET
+            full_name = EXCLUDED.full_name,
+            email = EXCLUDED.email,
+            examination_id = EXCLUDED.examination_id,
+            updated_at = NOW()
+        `, [
+          student.id,
+          student.roll_number,
+          student.full_name,
+          student.email,
+          student.phone || null,
+          student.branch || null,
+          student.specialization || null,
+          student.college || null,
+          student.year_of_study || null,
+          JSON.stringify(student.attributes || {}),
+          examTargetId,
+        ]);
+      }
 
       const updateRes = await pool.query(`
         UPDATE registrations
         SET login_id = $1, status = 'registered'
         WHERE (examination_id = $2 OR examination_id = $3) AND student_id = $4
+        RETURNING id
       `, [cleanRoll, examTargetId, params.examId, student.id]);
 
-      if (updateRes.rowCount === 0) {
+      if (updateRes.rowCount && updateRes.rowCount > 0) {
+        registration.id = updateRes.rows[0].id;
+      } else {
         await pool.query(`
           INSERT INTO registrations (id, examination_id, student_id, login_id, registered_at, status)
           VALUES ($1, $2, $3, $4, NOW(), 'registered')
-          ON CONFLICT DO NOTHING
+          ON CONFLICT (id) DO NOTHING
         `, [registration.id, examTargetId, student.id, cleanRoll]);
       }
     } catch (err) {
