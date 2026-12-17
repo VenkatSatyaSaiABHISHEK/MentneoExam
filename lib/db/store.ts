@@ -3041,29 +3041,50 @@ export const db = {
     // Synchronize attempt creation to Local PostgreSQL
     try {
       const pool = getPgPool();
-      await pool.query(
-        `INSERT INTO examination_attempts (id, registration_id, round_id, started_at, deadline_at, status, assigned_question_ids, cheating_warnings, ip_address, user_agent, created_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         ON CONFLICT (registration_id, round_id) DO UPDATE SET
-           deadline_at = EXCLUDED.deadline_at,
-           status = EXCLUDED.status,
-           assigned_question_ids = EXCLUDED.assigned_question_ids`,
-        [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, attempt.assigned_question_ids, attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
+      const updRes = await pool.query(
+        `UPDATE examination_attempts
+         SET deadline_at = $1, status = $2, assigned_question_ids = $3
+         WHERE registration_id = $4 AND round_id = $5`,
+        [attempt.deadline_at, attempt.status, attempt.assigned_question_ids, attempt.registration_id, attempt.round_id]
       );
-    } catch (pgErr) {
-      try {
-        const pool = getPgPool();
+      if (updRes.rowCount === 0) {
         await pool.query(
           `INSERT INTO examination_attempts (id, registration_id, round_id, started_at, deadline_at, status, assigned_question_ids, cheating_warnings, ip_address, user_agent, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-           ON CONFLICT (registration_id, round_id) DO UPDATE SET
+           ON CONFLICT (id) DO UPDATE SET
              deadline_at = EXCLUDED.deadline_at,
              status = EXCLUDED.status,
              assigned_question_ids = EXCLUDED.assigned_question_ids`,
-          [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, JSON.stringify(attempt.assigned_question_ids), attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
+          [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, attempt.assigned_question_ids, attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
         );
-      } catch (pgErr2) {
-        console.warn('[startAttempt] Local PG save warning:', pgErr2 || pgErr);
+      }
+    } catch (pgErr: any) {
+      if (pgErr?.code === '22P02' || pgErr?.code === '42804') {
+        try {
+          const pool = getPgPool();
+          const jsonIds = JSON.stringify(attempt.assigned_question_ids);
+          const updRes2 = await pool.query(
+            `UPDATE examination_attempts
+             SET deadline_at = $1, status = $2, assigned_question_ids = $3
+             WHERE registration_id = $4 AND round_id = $5`,
+            [attempt.deadline_at, attempt.status, jsonIds, attempt.registration_id, attempt.round_id]
+          );
+          if (updRes2.rowCount === 0) {
+            await pool.query(
+              `INSERT INTO examination_attempts (id, registration_id, round_id, started_at, deadline_at, status, assigned_question_ids, cheating_warnings, ip_address, user_agent, created_at)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+               ON CONFLICT (id) DO UPDATE SET
+                 deadline_at = EXCLUDED.deadline_at,
+                 status = EXCLUDED.status,
+                 assigned_question_ids = EXCLUDED.assigned_question_ids`,
+              [attempt.id, attempt.registration_id, attempt.round_id, attempt.started_at, attempt.deadline_at, attempt.status, jsonIds, attempt.cheating_warnings, attempt.ip_address, attempt.user_agent, attempt.created_at]
+            );
+          }
+        } catch (pgErr2) {
+          console.warn('[startAttempt] Local PG save warning:', pgErr2);
+        }
+      } else {
+        console.warn('[startAttempt] Local PG save warning:', pgErr);
       }
     }
 

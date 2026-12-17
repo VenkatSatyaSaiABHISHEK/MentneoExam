@@ -103,7 +103,15 @@ function ExamInstructionsContent() {
 
     // Direct student to Round 1 with their unique student ID in URL (replace history so Back doesn't return to instructions)
     const activeRegId = regIdState || (typeof window !== 'undefined' ? localStorage.getItem(`exam_reg_${exam.id}`) : null);
-    router.replace(appendStudentIdToUrl(`/exam/${slug}/round/1`, activeRegId));
+    const targetUrl = appendStudentIdToUrl(`/exam/${slug}/round/1`, activeRegId);
+    router.replace(targetUrl);
+    if (typeof window !== 'undefined') {
+      setTimeout(() => {
+        if (window.location.pathname.includes('/instructions')) {
+          window.location.assign(targetUrl);
+        }
+      }, 1200);
+    }
   };
 
   if (loading) {
